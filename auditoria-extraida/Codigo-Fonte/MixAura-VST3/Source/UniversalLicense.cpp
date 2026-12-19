@@ -108,9 +108,12 @@ bool UniversalLicense::verifySignedResponse (const juce::var& outer, juce::var& 
     const auto sigText = obj->getProperty ("signature").toString();
     if (obj->getProperty ("algorithm").toString() != "Ed25519" || raw.isEmpty() || sigText.isEmpty())
     { error = "Resposta sem assinatura digital."; return false; }
-    juce::MemoryBlock sig, pub;
-    if (! juce::Base64::convertFromBase64 (sig, sigText) || ! juce::Base64::convertFromBase64 (pub, kPinnedPublicKey)
-        || sig.getSize() != crypto_sign_BYTES || pub.getSize() != crypto_sign_PUBLICKEYBYTES
+    juce::MemoryOutputStream sigOut, pubOut;
+    if (! juce::Base64::convertFromBase64 (sigOut, sigText) || ! juce::Base64::convertFromBase64 (pubOut, kPinnedPublicKey))
+    { error = "Assinatura digital em formato inválido."; return false; }
+    const auto& sig = sigOut.getMemoryBlock();
+    const auto& pub = pubOut.getMemoryBlock();
+    if (sig.getSize() != crypto_sign_BYTES || pub.getSize() != crypto_sign_PUBLICKEYBYTES
         || crypto_sign_verify_detached ((const unsigned char*) sig.getData(), (const unsigned char*) raw.toRawUTF8(),
                                         raw.getNumBytesAsUTF8(), (const unsigned char*) pub.getData()) != 0)
     { error = "A assinatura digital do servidor não confere. A licença não foi aceita."; return false; }
