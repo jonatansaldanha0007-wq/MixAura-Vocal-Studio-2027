@@ -629,6 +629,16 @@ int main()
         UniversalLicensePanel licensePanel;
         check (licensePanel.getWidth() == 440 && licensePanel.getHeight() == 340,
                "universal license activation panel opens with a usable 440x340 layout");
+        bool licenseFormComplete = true;
+        for (const auto* id : { "licenseTitle", "licenseKeyField", "licenseGmailField",
+                                "licenseCodeField", "licenseSendCode", "licenseConfirm", "licenseStatus" })
+        {
+            auto* control = licensePanel.findChildWithID (id);
+            licenseFormComplete = licenseFormComplete && control != nullptr && control->isVisible()
+                && ! control->getBounds().isEmpty() && licensePanel.getLocalBounds().contains (control->getBounds());
+        }
+        check (licenseFormComplete,
+               "license dialog exposes visible key, Gmail, email-code fields and activation buttons inside its bounds");
         juce::Array<juce::Component*> ctrls;
         for (auto* c : ed->getChildren())
             if (dynamic_cast<juce::Slider*> (c) != nullptr && c->getComponentID() != "roarVolume") ctrls.add (c);
