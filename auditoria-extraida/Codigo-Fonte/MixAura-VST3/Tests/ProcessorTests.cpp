@@ -649,6 +649,62 @@ int main()
         ed.reset();
     }
 
+    // ================= 50,000-frame deterministic DSP stress test =================
+    {
+        constexpr int stressFrames = 50000;
+        const double rates[] = { 44100.0, 48000.0, 88200.0, 96000.0, 192000.0 };
+        juce::Random random (0x51A7E);
+        bool finite = true;
+        float peak = 0.0f;
+        float maxAbsReduction = 0.0f;
+        int frames = 0;
+
+        for (int rateIndex = 0; rateIndex < 5; ++rateIndex)
+        {
+            const double fs = rates[rateIndex];
+            mixaura::CleanResonance clean;
+            mixaura::DeEsser deesser;
+            mixaura::Biquad low, high;
+            clean.design (fs, 0.75f);
+            deesser.prepare (fs);
+            deesser.setAmount (0.75f);
+            low.design (mixaura::FilterType::LowPass, fs, std::min (5500.0, fs * 0.40), 0.7071, 0.0);
+            high.design (mixaura::FilterType::HighPass, fs, std::min (5500.0, fs * 0.40), 0.7071, 0.0);
+
+            for (int i = 0; i < stressFrames / 5; ++i)
+            {
+                const double t = (double) i / fs;
+                const float noise = (random.nextFloat() * 2.0f - 1.0f) * 0.035f;
+                const float vowel = 0.24f * (float) std::sin (2.0 * mixaura::kPi * 220.0 * t)
+                                  + 0.10f * (float) std::sin (2.0 * mixaura::kPi * 1100.0 * t)
+                                  + 0.08f * (float) std::sin (2.0 * mixaura::kPi * 3200.0 * t);
+                const float sibilance = (i % 4096 < 1400)
+                    ? 0.22f * (float) std::sin (2.0 * mixaura::kPi * (6500.0 + 1800.0 * random.nextFloat()) * t)
+                    : 0.0f;
+                float l = vowel + sibilance + noise;
+                float r = vowel * 0.97f + sibilance * 0.91f + noise * 0.8f;
+
+                clean.processStereo (l, r);
+                const float reduction = deesser.process (l, r, 0.75f);
+                maxAbsReduction = std::max (maxAbsReduction, std::abs (mixaura::linToDb (reduction)));
+                const float outL = low.process (l, 0) + high.process (l, 0) * reduction;
+                const float outR = low.process (r, 1) + high.process (r, 1) * reduction;
+                const float drive = 1.0f + 1.5f * 0.75f;
+                const float satL = outL * 0.8875f + 0.1125f * std::tanh (drive * outL) / drive;
+                const float satR = outR * 0.8875f + 0.1125f * std::tanh (drive * outR) / drive;
+
+                finite = finite && std::isfinite (l) && std::isfinite (r)
+                               && std::isfinite (reduction) && std::isfinite (satL) && std::isfinite (satR);
+                peak = std::max (peak, std::max (std::abs (satL), std::abs (satR)));
+                ++frames;
+            }
+        }
+
+        check (frames == stressFrames, "exactly 50,000 deterministic DSP stress frames executed across 44.1/48/88.2/96/192 kHz");
+        check (finite && peak < 4.0f, "50,000-frame Clean/De-Esser/saturation stress: finite and bounded output (peak " + juce::String (peak, 4) + ")");
+        check (maxAbsReduction < 24.0f, "De-Esser gain remains bounded during randomized sibilance (max " + juce::String (maxAbsReduction, 2) + " dB)");
+    }
+
     std::printf ("\n%s: %d failure(s)\n", failures == 0 ? "ALL TESTS PASSED" : "TESTS FAILED", failures);
     return failures == 0 ? 0 : 1;
 }
