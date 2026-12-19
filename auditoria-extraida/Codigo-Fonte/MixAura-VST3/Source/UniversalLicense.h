@@ -11,7 +11,6 @@ public:
     juce::String getStatus() const;
     juce::String getGmail() const;
     void beginActivation (const juce::String& key, const juce::String& gmail);
-    void confirmCode (const juce::String& code);
     void refresh();
 
 private:
@@ -27,7 +26,7 @@ private:
     void setStatus (const juce::String& s);
 
     mutable juce::CriticalSection lock;
-    juce::String key, gmail, deviceId, verificationId, status { "Licença ainda não ativada." };
+    juce::String key, gmail, deviceId, status { "Licença ainda não ativada." };
     std::atomic<bool> authorized { false }, busy { false };
     std::thread worker;
 };
@@ -41,6 +40,6 @@ public:
 private:
     void timerCallback() override;
     juce::Label title, status;
-    juce::TextEditor key, gmail, code;
-    juce::TextButton sendButton { "ENVIAR CÓDIGO" }, confirmButton { "CONFIRMAR E ATIVAR" };
+    juce::TextEditor key, gmail;
+    juce::TextButton sendButton { "ATIVAR LICENÇA" };
 };
