@@ -124,10 +124,10 @@ bool UniversalLicense::verifySignedResponse (const juce::var& outer, juce::var& 
 bool UniversalLicense::post (const juce::var& request, juce::var& verifiedPayload, juce::String& error)
 {
     auto url = juce::URL (kApi).withPOSTData (juce::JSON::toString (request));
-    juce::URL::InputStreamOptions options (juce::URL::ParameterHandling::inAddress);
-    options = options.withConnectionTimeoutMs (12000).withHttpRequestCmd ("POST")
-                     .withExtraHeaders ("Content-Type: application/json\r\nAccept: application/json\r\n");
-    auto stream = url.createInputStream (options);
+    auto stream = url.createInputStream (juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inAddress)
+        .withConnectionTimeoutMs (12000)
+        .withHttpRequestCmd ("POST")
+        .withExtraHeaders ("Content-Type: application/json\r\nAccept: application/json\r\n"));
     if (! stream) { error = "Não foi possível conectar ao servidor SONIVEX. Verifique sua internet."; return false; }
     const auto response = stream->readEntireStreamAsString();
     if (! verifySignedResponse (parseJson (response), verifiedPayload, error)) return false;
