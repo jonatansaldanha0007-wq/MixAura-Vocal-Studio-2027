@@ -25,8 +25,8 @@ juce::String protect (const juce::String& plain)
     DATA_BLOB in { (DWORD) input.getSize(), (BYTE*) input.getData() }, out {};
     if (CryptProtectData (&in, L"SONIVEX Universal License", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out))
     {
-        juce::MemoryBlock b (out.pbData, out.cbData); LocalFree (out.pbData);
-        return b.toHexString();
+        const auto encoded = juce::Base64::toBase64 (out.pbData, out.cbData); LocalFree (out.pbData);
+        return encoded;
     }
 #endif
     return plain;
@@ -34,8 +34,11 @@ juce::String protect (const juce::String& plain)
 juce::String unprotect (const juce::String& stored)
 {
 #if JUCE_WINDOWS
-    auto b = juce::MemoryBlock::fromHexString (stored);
-    if (b.getSize() > 0)
+    juce::MemoryOutputStream decoded;
+    if (juce::Base64::convertFromBase64 (decoded, stored))
+    {
+        const auto& b = decoded.getMemoryBlock();
+        if (b.getSize() == 0) return stored;
     {
         DATA_BLOB in { (DWORD) b.getSize(), (BYTE*) b.getData() }, out {};
         if (CryptUnprotectData (&in, nullptr, nullptr, nullptr, nullptr, 0, &out))
@@ -43,6 +46,7 @@ juce::String unprotect (const juce::String& stored)
             juce::String result (juce::String::fromUTF8 ((const char*) out.pbData, (int) out.cbData));
             LocalFree (out.pbData); return result;
         }
+    }
     }
 #endif
     return stored;
