@@ -666,6 +666,7 @@ int main()
             mixaura::DeEsser deesser;
             mixaura::Biquad low, high;
             clean.design (fs, 0.75f);
+            clean.reset();
             deesser.prepare (fs);
             deesser.setAmount (0.75f);
             low.design (mixaura::FilterType::LowPass, fs, std::min (5500.0, fs * 0.40), 0.7071, 0.0);
