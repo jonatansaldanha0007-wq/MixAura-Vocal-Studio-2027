@@ -121,7 +121,9 @@ struct Biquad
 
     inline float process (float x, int ch) noexcept
     {
-        smoothCoefficients();
+        // Advance the shared coefficient ramp once per stereo frame, before channel 0.
+        // Both channels therefore use identical coefficients and retain stereo symmetry.
+        if (ch == 0) smoothCoefficients();
         const double y = b0 * x + z1[ch];
         z1[ch] = b1 * x - a1 * y + z2[ch];
         z2[ch] = b2 * x - a2 * y;
