@@ -96,6 +96,8 @@ MixAuraProcessor::MixAuraProcessor()
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "MixAuraState", createLayout())
 {
+    // Initialize shared licensing state on the host thread, never for the first time in processBlock.
+    (void) UniversalLicense::get();
     // Embedded real lion recordings (public domain, see Resources/roars/LICENCA-ROARS.txt): play out of the box.
     roars.loadEmbedded (0, BinaryData::roar_a_wav, BinaryData::roar_a_wavSize);
     roars.loadEmbedded (1, BinaryData::roar_b_wav, BinaryData::roar_b_wavSize);
