@@ -228,6 +228,8 @@ UniversalLicensePanel::UniversalLicensePanel()
     addAndMakeVisible (sendButton); addAndMakeVisible (confirmButton); addAndMakeVisible (status);
     sendButton.onClick = [this] { UniversalLicense::get().beginActivation (key.getText(), gmail.getText()); };
     confirmButton.onClick = [this] { UniversalLicense::get().confirmCode (code.getText()); };
+    // Give DialogWindow a real content size before launchAsync() measures the panel.
+    setSize (440, 340);
     startTimerHz (4);
 }
 void UniversalLicensePanel::paint (juce::Graphics& g)
