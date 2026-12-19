@@ -119,29 +119,31 @@ int main()
     {
         mixaura::Biquad filter;
         filter.design (mixaura::FilterType::LowPass, 48000.0, 500.0, 0.7071, 0.0);
-        float previous = 0.0f, maxStep = 0.0f;
+        float previous = 0.0f, maxStep = 0.0f, maxStereoDiff = 0.0f;
         bool finite = true;
         int sample = 0;
         for (; sample < 4096; ++sample)
         {
             const float x = 0.2f * std::sin (2.0 * mixaura::kPi * 1000.0 * sample / 48000.0);
-            const float y = filter.process (x, 0);
-            finite = finite && std::isfinite (y);
-            maxStep = std::max (maxStep, std::abs (y - previous));
-            previous = y;
+            const float left = filter.process (x, 0), right = filter.process (x, 1);
+            finite = finite && std::isfinite (left) && std::isfinite (right);
+            maxStep = std::max (maxStep, std::abs (left - previous));
+            maxStereoDiff = std::max (maxStereoDiff, std::abs (left - right));
+            previous = left;
         }
         filter.design (mixaura::FilterType::LowPass, 48000.0, 8000.0, 0.7071, 0.0);
         for (; sample < 8192; ++sample)
         {
             const float x = 0.2f * std::sin (2.0 * mixaura::kPi * 1000.0 * sample / 48000.0);
-            const float y = filter.process (x, 0);
-            finite = finite && std::isfinite (y);
-            maxStep = std::max (maxStep, std::abs (y - previous));
-            previous = y;
+            const float left = filter.process (x, 0), right = filter.process (x, 1);
+            finite = finite && std::isfinite (left) && std::isfinite (right);
+            maxStep = std::max (maxStep, std::abs (left - previous));
+            maxStereoDiff = std::max (maxStereoDiff, std::abs (left - right));
+            previous = left;
         }
-        check (finite && maxStep < 0.12f,
-               "automated filter coefficients ramp without clicks or instability (max sample step "
-               + juce::String (maxStep, 4) + ")");
+        check (finite && maxStep < 0.12f && maxStereoDiff < 1.0e-6f,
+               "filter automation stays click-free, stable and stereo-matched (max step "
+               + juce::String (maxStep, 4) + ", L/R delta " + juce::String (maxStereoDiff, 8) + ")");
     }
 
     // Clean noise-gate sanity: silence closes smoothly, a vocal-level signal opens.
