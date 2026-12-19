@@ -55,7 +55,8 @@ target_compile_definitions(MixAura PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
-    JUCE_DISPLAY_SPLASH_SCREEN=0)
+    JUCE_DISPLAY_SPLASH_SCREEN=0
+    SODIUM_STATIC=1)
 
 target_link_libraries(MixAura
     PRIVATE
@@ -86,6 +87,6 @@ if(MIXAURA_BUILD_TESTS)
     juce_generate_juce_header(MixAuraTests)
     target_sources(MixAuraTests PRIVATE Tests/ProcessorTests.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/UniversalLicense.cpp)
     target_include_directories(MixAuraTests PRIVATE Source)
-    target_compile_definitions(MixAuraTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+    target_compile_definitions(MixAuraTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_DISPLAY_SPLASH_SCREEN=0 SODIUM_STATIC=1)
     target_link_libraries(MixAuraTests PRIVATE juce::juce_audio_utils juce::juce_dsp MixAuraTestAssets unofficial-sodium::sodium juce::juce_recommended_config_flags)
 endif()
