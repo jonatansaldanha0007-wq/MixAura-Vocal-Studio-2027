@@ -106,6 +106,14 @@ int main()
         }
         check (presetDataSafe && stressCases == 50000, "50,000 preset-data stress iterations: all values finite and BPM in range");
         check (p.getParameters().size() >= 35, "automatable parameters: " + juce::String (p.getParameters().size()));
+        const bool naturalDefaults =
+            std::abs (p.apvts.getRawParameterValue ("clarity")->load() - 0.6f) < 0.01f
+            && std::abs (p.apvts.getRawParameterValue ("warmth")->load() - 0.4f) < 0.01f
+            && std::abs (p.apvts.getRawParameterValue ("air")->load() - 0.8f) < 0.01f
+            && std::abs (p.apvts.getRawParameterValue ("presence")->load() - 0.6f) < 0.01f
+            && std::abs (p.apvts.getRawParameterValue ("magic")->load() - 35.0f) < 0.01f
+            && std::abs (p.apvts.getRawParameterValue ("makeup")->load() - 2.0f) < 0.01f;
+        check (naturalDefaults, "factory startup tone uses restrained EQ, Magic and compressor makeup");
         auto base = run (p, 48000, 512, 4);
         check (base.finite, "output is finite (48 kHz / 512)");
         check (base.peak <= ceil, "peak never passes -1 dBFS ceiling: " + juce::String (mixaura::linToDb (base.peak), 2) + " dBFS");
