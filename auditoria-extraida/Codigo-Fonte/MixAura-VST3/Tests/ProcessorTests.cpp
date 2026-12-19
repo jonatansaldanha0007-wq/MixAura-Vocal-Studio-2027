@@ -215,11 +215,15 @@ int main()
         };
         const float sibilanceOff = renderTone (8000.0f, 0.0f);
         const float sibilanceOn = renderTone (8000.0f, 75.0f);
+        const float lowerSibilanceOff = renderTone (5000.0f, 0.0f);
+        const float lowerSibilanceOn = renderTone (5000.0f, 75.0f);
         const float vowelOff = renderTone (1000.0f, 0.0f);
         const float vowelOn = renderTone (1000.0f, 75.0f);
         const float sReduction = 20.0f * std::log10 (std::max (1.0e-9f, sibilanceOn / sibilanceOff));
+        const float lowerSReduction = 20.0f * std::log10 (std::max (1.0e-9f, lowerSibilanceOn / lowerSibilanceOff));
         const float vowelChange = std::abs (20.0f * std::log10 (std::max (1.0e-9f, vowelOn / vowelOff)));
         check (sReduction < -2.0f, "DE-ESS audibly reduces an 8 kHz sibilant test tone (" + juce::String (sReduction, 2) + " dB)");
+        check (lowerSReduction < -1.5f, "DE-ESS also controls lower 5 kHz vocal sibilance (" + juce::String (lowerSReduction, 2) + " dB)");
         check (vowelChange < 0.75f, "DE-ESS preserves a 1 kHz vowel/fundamental (" + juce::String (vowelChange, 2) + " dB change)");
     }
 
