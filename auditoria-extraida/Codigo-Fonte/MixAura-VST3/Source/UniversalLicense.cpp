@@ -144,45 +144,25 @@ void UniversalLicense::beginActivation (const juce::String& newKey, const juce::
 {
     if (busy.exchange (true)) return;
     const auto cleanKey = newKey.trim().toUpperCase(), cleanEmail = newGmail.trim().toLowerCase();
-    setStatus ("Solicitando código de confirmação...");
+    setStatus ("Ativando licença SONIVEX...");
     if (worker.joinable()) worker.join();
     worker = std::thread ([this, cleanKey, cleanEmail]
     {
         juce::String error;
         juce::DynamicObject::Ptr req = new juce::DynamicObject();
-        req->setProperty ("action", "start-verification"); req->setProperty ("licenseKey", cleanKey);
+        req->setProperty ("action", "activate"); req->setProperty ("licenseKey", cleanKey);
         req->setProperty ("gmail", cleanEmail); req->setProperty ("deviceId", getDeviceId());
         req->setProperty ("deviceName", juce::SystemStats::getComputerName()); req->setProperty ("productCode", kProduct);
         juce::var payload;
         if (post (juce::var (req.get()), payload, error))
         {
-            const juce::ScopedLock sl (lock);
-            key = cleanKey; gmail = cleanEmail; verificationId = payload.getProperty ("verificationId", {}).toString();
-            save(); status = "Código enviado ao Gmail. Digite o código de 6 dígitos.";
-        }
-        else setStatus (error);
-        busy.store (false);
-    });
-}
-void UniversalLicense::confirmCode (const juce::String& code)
-{
-    if (busy.exchange (true)) return;
-    const auto cleanCode = code.trim();
-    setStatus ("Confirmando código...");
-    if (worker.joinable()) worker.join();
-    worker = std::thread ([this, cleanCode]
-    {
-        juce::String localVerification, localDevice;
-        { const juce::ScopedLock sl (lock); localVerification = verificationId; localDevice = deviceId; }
-        juce::String error;
-        juce::DynamicObject::Ptr req = new juce::DynamicObject();
-        req->setProperty ("action", "verify-email"); req->setProperty ("verificationId", localVerification);
-        req->setProperty ("code", cleanCode); req->setProperty ("deviceId", localDevice);
-        req->setProperty ("deviceName", juce::SystemStats::getComputerName()); req->setProperty ("productCode", kProduct);
-        juce::var payload;
-        if (post (juce::var (req.get()), payload, error))
-        {
-            authorized.store (true); setStatus ("MixAura Vocal Premium ativado neste computador."); save();
+            {
+                const juce::ScopedLock sl (lock);
+                key = cleanKey; gmail = cleanEmail;
+                save();
+            }
+            authorized.store (true);
+            setStatus ("MixAura Vocal Premium ativado neste computador.");
         }
         else setStatus (error);
         busy.store (false);
@@ -218,25 +198,20 @@ UniversalLicensePanel::UniversalLicensePanel()
     title.setFont (juce::Font (20.0f, juce::Font::bold));
     title.setColour (juce::Label::textColourId, juce::Colour (0xfff2c14e));
     addAndMakeVisible (title);
-    for (auto* e : { &key, &gmail, &code }) { e->setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff17110c)); e->setColour (juce::TextEditor::textColourId, juce::Colours::white); e->setColour (juce::TextEditor::outlineColourId, juce::Colour (0xff8a5a10)); addAndMakeVisible (*e); }
-    key.setTextToShowWhenEmpty ("Chave universal SONIVEX", juce::Colours::grey);
+    for (auto* e : { &key, &gmail }) { e->setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff17110c)); e->setColour (juce::TextEditor::textColourId, juce::Colours::white); e->setColour (juce::TextEditor::outlineColourId, juce::Colour (0xff8a5a10)); addAndMakeVisible (*e); }
+    key.setTextToShowWhenEmpty ("Chave de ativação universal SONIVEX", juce::Colours::grey);
     gmail.setTextToShowWhenEmpty ("Gmail cadastrado na licença", juce::Colours::grey);
-    code.setTextToShowWhenEmpty ("Código de 6 dígitos recebido por e-mail", juce::Colours::grey);
     key.setText (juce::String(), false);
     gmail.setText (UniversalLicense::get().getGmail(), false);
-    code.setInputRestrictions (6, "0123456789");
     title.setComponentID ("licenseTitle");
     key.setComponentID ("licenseKeyField");
     gmail.setComponentID ("licenseGmailField");
-    code.setComponentID ("licenseCodeField");
-    sendButton.setComponentID ("licenseSendCode");
-    confirmButton.setComponentID ("licenseConfirm");
+    sendButton.setButtonText ("ATIVAR LICENÇA");
+    sendButton.setComponentID ("licenseActivate");
     status.setComponentID ("licenseStatus");
-    addAndMakeVisible (sendButton); addAndMakeVisible (confirmButton); addAndMakeVisible (status);
+    addAndMakeVisible (sendButton); addAndMakeVisible (status);
     sendButton.onClick = [this] { UniversalLicense::get().beginActivation (key.getText(), gmail.getText()); };
-    confirmButton.onClick = [this] { UniversalLicense::get().confirmCode (code.getText()); };
-    // Give DialogWindow a real content size before launchAsync() measures the panel.
-    setSize (440, 340);
+    setSize (440, 230);
     startTimerHz (4);
 }
 void UniversalLicensePanel::paint (juce::Graphics& g)
@@ -250,9 +225,7 @@ void UniversalLicensePanel::resized()
     title.setBounds (r.removeFromTop (34)); r.removeFromTop (12);
     key.setBounds (r.removeFromTop (34)); r.removeFromTop (8);
     gmail.setBounds (r.removeFromTop (34)); r.removeFromTop (8);
-    sendButton.setBounds (r.removeFromTop (34)); r.removeFromTop (12);
-    code.setBounds (r.removeFromTop (34)); r.removeFromTop (8);
-    confirmButton.setBounds (r.removeFromTop (34)); r.removeFromTop (12);
+    sendButton.setBounds (r.removeFromTop (36)); r.removeFromTop (12);
     status.setBounds (r);
 }
 void UniversalLicensePanel::timerCallback()
