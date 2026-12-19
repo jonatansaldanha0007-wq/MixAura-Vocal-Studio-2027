@@ -64,7 +64,7 @@ UniversalLicense::UniversalLicense()
     load();
     if (key.isNotEmpty() && gmail.isNotEmpty()) refresh();
 }
-UniversalLicense::~UniversalLicense() = default;
+UniversalLicense::~UniversalLicense() { if (worker.joinable()) worker.join(); }
 void UniversalLicense::setStatus (const juce::String& s)
 {
     const juce::ScopedLock sl (lock); status = s;
@@ -138,7 +138,8 @@ void UniversalLicense::beginActivation (const juce::String& newKey, const juce::
     if (busy.exchange (true)) return;
     const auto cleanKey = newKey.trim().toUpperCase(), cleanEmail = newGmail.trim().toLowerCase();
     setStatus ("Solicitando código de confirmação...");
-    std::thread ([this, cleanKey, cleanEmail]
+    if (worker.joinable()) worker.join();
+    worker = std::thread ([this, cleanKey, cleanEmail]
     {
         juce::String error;
         juce::DynamicObject::Ptr req = new juce::DynamicObject();
@@ -154,14 +155,15 @@ void UniversalLicense::beginActivation (const juce::String& newKey, const juce::
         }
         else setStatus (error);
         busy.store (false);
-    }).detach();
+    });
 }
 void UniversalLicense::confirmCode (const juce::String& code)
 {
     if (busy.exchange (true)) return;
     const auto cleanCode = code.trim();
     setStatus ("Confirmando código...");
-    std::thread ([this, cleanCode]
+    if (worker.joinable()) worker.join();
+    worker = std::thread ([this, cleanCode]
     {
         juce::String localVerification, localDevice;
         { const juce::ScopedLock sl (lock); localVerification = verificationId; localDevice = deviceId; }
@@ -177,12 +179,13 @@ void UniversalLicense::confirmCode (const juce::String& code)
         }
         else setStatus (error);
         busy.store (false);
-    }).detach();
+    });
 }
 void UniversalLicense::refresh()
 {
     if (busy.exchange (true)) return;
-    std::thread ([this]
+    if (worker.joinable()) worker.join();
+    worker = std::thread ([this]
     {
         juce::String localKey, localEmail, localDevice;
         { const juce::ScopedLock sl (lock); localKey = key; localEmail = gmail; localDevice = deviceId; }
@@ -199,7 +202,7 @@ void UniversalLicense::refresh()
         }
         else { authorized.store (false); setStatus (error); }
         busy.store (false);
-    }).detach();
+    });
 }
 
 UniversalLicensePanel::UniversalLicensePanel()

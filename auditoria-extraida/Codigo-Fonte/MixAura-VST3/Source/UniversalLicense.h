@@ -29,6 +29,7 @@ private:
     mutable juce::CriticalSection lock;
     juce::String key, gmail, deviceId, verificationId, status { "Licença ainda não ativada." };
     std::atomic<bool> authorized { false }, busy { false };
+    std::thread worker;
 };
 
 class UniversalLicensePanel : public juce::Component, private juce::Timer
