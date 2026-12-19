@@ -385,6 +385,22 @@ int main()
         check (r.finite && r.peak <= ceil, "out-of-range parameter values are safe");
     }
 
+    // Preset tonal boosts are bounded to avoid cumulative harshness from stacked EQ bands.
+    {
+        bool withinTonalBudget = true;
+        for (int i = 0; i < kNumFactoryPresets; ++i)
+        {
+            const auto& preset = kFactoryPresets[i];
+            for (int k : { 1, 2, 3, 4 })
+                if (preset.knobs[k] > 2.01f) withinTonalBudget = false;
+            for (int k : { 1, 4, 7, 10, 13, 16 })
+                if (preset.eq[k] > 1.61f) withinTonalBudget = false;
+            if (preset.magic > 40.01f) withinTonalBudget = false;
+        }
+        check (withinTonalBudget,
+               "all 50 presets stay within the natural vocal tonal-boost budget");
+    }
+
     // ================= 5 reference presets =================
     {
         const char* names[5] = { "PH", "LEVI", "POZE", "KEVIN", "PEDRINHO" };
