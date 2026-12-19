@@ -232,7 +232,8 @@ MixAuraEditor::MixAuraEditor (MixAuraProcessor& p) : AudioProcessorEditor (&p), 
     addAndMakeVisible (prevButton);
     addAndMakeVisible (nextButton);
 
-    // One button hides / shows every parameter control. Graphic only: nothing moves or resizes.
+    // Licensing must remain reachable even when the parameter panel is hidden.
+    licenseButton.setComponentID ("licenseToggle");
     licenseButton.setTooltip ("Ativar ou consultar sua licença universal SONIVEX.");
     licenseButton.onClick = [this] {
         auto* panel = new UniversalLicensePanel();
@@ -346,19 +347,14 @@ void MixAuraEditor::updatePanelVisibility()
                                 (juce::Component*) &prevButton, (juce::Component*) &nextButton, (juce::Component*) &qualityBox,
                                 (juce::Component*) &roarButton, (juce::Component*) &roarVol })
         c->setVisible (! paramsHidden);
-    paramsButton.setVisible (! paramsHidden);
-    licenseButton.setVisible (! paramsHidden);
-    if (paramsHidden)
-    {
-        // No visible UI controls in dragon-only mode.
-    }
-    else
-    {
-        paramsButton.setButtonText ("OCULTAR PARAMETROS");
-        const float layoutScale = (float) getWidth() / kW;
-        paramsButton.setBounds (juce::roundToInt (856.0f * layoutScale), juce::roundToInt (46.0f * layoutScale),
-                                juce::roundToInt (132.0f * layoutScale), juce::roundToInt (24.0f * layoutScale));
-    }
+    // These two navigation controls are deliberately persistent: otherwise the user could
+    // hide the parameter panel and lose the only mouse control that restores it.
+    paramsButton.setVisible (true);
+    licenseButton.setVisible (true);
+    paramsButton.setButtonText (paramsHidden ? "MOSTRAR PARAMETROS" : "OCULTAR PARAMETROS");
+    const float layoutScale = (float) getWidth() / kW;
+    paramsButton.setBounds (juce::roundToInt (856.0f * layoutScale), juce::roundToInt (46.0f * layoutScale),
+                            juce::roundToInt (132.0f * layoutScale), juce::roundToInt (24.0f * layoutScale));
     for (auto* c : getChildren())
         if (dynamic_cast<juce::ResizableCornerComponent*> (c) != nullptr) c->setVisible (! paramsHidden); // host resize grip
     if (paramsHidden && isShowing()) grabKeyboardFocus();
