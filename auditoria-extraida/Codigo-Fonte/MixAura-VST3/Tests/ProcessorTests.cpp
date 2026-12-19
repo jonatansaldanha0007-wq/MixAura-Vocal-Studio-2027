@@ -105,6 +105,30 @@ int main()
             ++stressCases;
         }
         check (presetDataSafe && stressCases == 50000, "50,000 preset-data stress iterations: all values finite and BPM in range");
+
+        // Validate every factory value against the real APVTS parameter ranges.
+        // The first knob is the CLEAN high-pass cutoff in Hz, not an input gain.
+        const float knobMin[15] = { 60, -6, -6, -6, -6, -50, 0, 0, 0, 0, 0, 0, 1000, 0, -12 };
+        const float knobMax[15] = { 160, 6, 6, 8, 6, 0, 100, 200, 100, 3, 100, 100, 16000, 100, 3 };
+        const float eqMin[18] = { 60, -9, 0.3f, 150, -9, 0.3f, 400, -9, 0.3f, 1200, -9, 0.3f, 3000, -9, 0.3f, 7000, -9, 0.3f };
+        const float eqMax[18] = { 150, 9, 8, 500, 9, 8, 1600, 9, 8, 4000, 9, 8, 8000, 9, 8, 12000, 9, 8 };
+        const float compMin[5] = { 1, 0.5f, 20, 0, 0 };
+        const float compMax[5] = { 20, 100, 1000, 30, 18 };
+        bool everyPresetInRange = true;
+        for (int i = 0; i < kNumFactoryPresets; ++i)
+        {
+            const auto& pr = kFactoryPresets[i];
+            everyPresetInRange = everyPresetInRange && pr.bpm >= 60 && pr.bpm <= 200
+                && pr.magic >= 0 && pr.magic <= 40 && pr.wetDry >= 0 && pr.wetDry <= 100;
+            for (int k = 0; k < 15; ++k)
+                everyPresetInRange = everyPresetInRange && pr.knobs[k] >= knobMin[k] && pr.knobs[k] <= knobMax[k];
+            for (int k = 0; k < 18; ++k)
+                everyPresetInRange = everyPresetInRange && pr.eq[k] >= eqMin[k] && pr.eq[k] <= eqMax[k];
+            for (int k = 0; k < 5; ++k)
+                everyPresetInRange = everyPresetInRange && pr.comp[k] >= compMin[k] && pr.comp[k] <= compMax[k];
+        }
+        check (everyPresetInRange,
+               "all 50 presets: parameter ranges valid, CLEAN HPF 60-160 Hz, OUTPUT -12 to +3 dB, no excessive preset gain");
         check (p.getParameters().size() >= 35, "automatable parameters: " + juce::String (p.getParameters().size()));
         const bool naturalDefaults =
             std::abs (p.apvts.getRawParameterValue ("clarity")->load() - 0.6f) < 0.01f
