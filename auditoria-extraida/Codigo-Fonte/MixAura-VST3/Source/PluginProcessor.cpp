@@ -266,7 +266,7 @@ void MixAuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     comp.knee = safe (get ("knee"), 0, 30, 6);
     comp.makeupDb = safe (get ("makeup"), 0, 18, 4);
     comp.setTimes (fs, safe (get ("attack"), 0.5f, 100, 8), safe (get ("release"), 20, 1000, 120));
-    magicComp.threshold = -10 - m * 14; magicComp.ratio = 1 + m * 3; magicComp.knee = 10; magicComp.makeupDb = m * 3;
+    magicComp.threshold = -10 - m * 14; magicComp.ratio = 1 + m * 2; magicComp.knee = 10; magicComp.makeupDb = m * 1.5f;
     magicComp.setTimes (fs, 5, 150);
     // Gentle, level-preserving soft saturation; avoid the aggressive 6x drive of the previous curve.
     satK = 1.0f + m * 1.5f;
