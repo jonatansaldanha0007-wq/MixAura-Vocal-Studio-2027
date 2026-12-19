@@ -121,6 +121,49 @@ int main()
         check (quietGain < 0.9f && voiceGain > 0.95f, "CLEAN noise gate closes on low-level noise and opens on vocal signal");
     }
 
+    // De-esser integration test: a strong 8 kHz sibilant is attenuated while a 1 kHz vowel stays intact.
+    {
+        auto renderTone = [] (float frequency, float amount)
+        {
+            MixAuraProcessor p;
+            setParam (p, "roarOn", 0.0f);
+            setParam (p, "clean", 20.0f);
+            setParam (p, "deess", amount);
+            setParam (p, "comp", 0.0f);
+            setParam (p, "width", 100.0f);
+            setParam (p, "wetdry", 0.0f);
+            setParam (p, "delay", 0.0f);
+            setParam (p, "reverb", 0.0f);
+            setParam (p, "magicOn", 0.0f);
+            p.prepareToPlay (48000, 512);
+            juce::AudioBuffer<float> b (2, 512);
+            juce::MidiBuffer midi;
+            double sum = 0.0; int64_t count = 0, sample = 0;
+            for (int block = 0; block < 160; ++block)
+            {
+                for (int i = 0; i < b.getNumSamples(); ++i, ++sample)
+                {
+                    const float v = 0.25f * std::sin (2.0 * mixaura::kPi * frequency * (double) sample / 48000.0);
+                    b.setSample (0, i, v); b.setSample (1, i, v);
+                }
+                p.processBlock (b, midi);
+                if (block >= 40)
+                    for (int i = 0; i < b.getNumSamples(); ++i)
+                    { const float v = b.getSample (0, i); sum += (double) v * v; ++count; }
+            }
+            p.releaseResources();
+            return (float) std::sqrt (sum / (double) std::max<int64_t> (1, count));
+        };
+        const float sibilanceOff = renderTone (8000.0f, 0.0f);
+        const float sibilanceOn = renderTone (8000.0f, 75.0f);
+        const float vowelOff = renderTone (1000.0f, 0.0f);
+        const float vowelOn = renderTone (1000.0f, 75.0f);
+        const float sReduction = 20.0f * std::log10 (std::max (1.0e-9f, sibilanceOn / sibilanceOff));
+        const float vowelChange = std::abs (20.0f * std::log10 (std::max (1.0e-9f, vowelOn / vowelOff)));
+        check (sReduction < -2.0f, "DE-ESS audibly reduces an 8 kHz sibilant test tone (" + juce::String (sReduction, 2) + " dB)");
+        check (vowelChange < 0.75f, "DE-ESS preserves a 1 kHz vowel/fundamental (" + juce::String (vowelChange, 2) + " dB change)");
+    }
+
     // Preset selection and knob changes must not inject synthetic sound into silence.
     {
         MixAuraProcessor p;
