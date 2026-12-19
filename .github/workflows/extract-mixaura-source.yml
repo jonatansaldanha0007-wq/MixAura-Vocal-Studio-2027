@@ -1,0 +1,66 @@
+name: Extract MixAura source for audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/extract-mixaura-source.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mixaura-source-extraction
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify duplicate archives and extract source
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP_A="MixAura-Vocal-Premium-50-PRESETS-FONTE-REVISADA.zip"
+          ZIP_B="MixAura-Vocal-Premium-50-PRESETS-FONTE-REVISADA (1).zip"
+          test -f "$ZIP_A"
+          test -f "$ZIP_B"
+          HASH_A="$(sha256sum "$ZIP_A" | cut -d' ' -f1)"
+          HASH_B="$(sha256sum "$ZIP_B" | cut -d' ' -f1)"
+          echo "Archive A SHA-256: $HASH_A"
+          echo "Archive B SHA-256: $HASH_B"
+          if [ "$HASH_A" != "$HASH_B" ]; then
+            echo "::error::The two uploaded archives differ. Refusing to choose one automatically."
+            exit 1
+          fi
+          if [ -e "auditoria-extraida" ]; then
+            echo "::error::auditoria-extraida already exists; refusing to overwrite existing content."
+            exit 1
+          fi
+          mkdir -p auditoria-extraida
+          unzip -q "$ZIP_A" -d auditoria-extraida
+          echo
+          echo "Extracted file inventory:"
+          find auditoria-extraida -type f -printf '%P\t%s bytes\n' | sort
+          echo
+          echo "Extracted files: $(find auditoria-extraida -type f | wc -l)"
+
+      - name: Publish extracted source without modifying original archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add auditoria-extraida
+          if git diff --cached --quiet; then
+            echo "No new extracted files to publish."
+            exit 0
+          fi
+          git commit -m "Extract MixAura source for technical audit"
+          git push origin HEAD:main
