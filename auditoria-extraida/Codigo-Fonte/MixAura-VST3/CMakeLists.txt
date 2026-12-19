@@ -20,10 +20,8 @@ else()
     FetchContent_MakeAvailable(JUCE)
 endif()
 
-# Ed25519 response verification for the universal SONIVEX licensing API.
-set(SODIUM_DISABLE_TESTS ON CACHE BOOL "" FORCE)
-FetchContent_Declare(libsodium GIT_REPOSITORY https://github.com/jedisct1/libsodium.git GIT_TAG 1.0.20-RELEASE GIT_SHALLOW TRUE)
-FetchContent_MakeAvailable(libsodium)
+# Ed25519 response verification for the universal SONIVEX licensing API (installed by vcpkg).
+find_package(unofficial-sodium CONFIG REQUIRED)
 
 
 juce_add_plugin(MixAura
@@ -64,7 +62,7 @@ target_link_libraries(MixAura
         juce::juce_audio_utils
         juce::juce_dsp
         MixAuraAssets
-        sodium
+        unofficial-sodium::sodium
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
@@ -89,5 +87,5 @@ if(MIXAURA_BUILD_TESTS)
     target_sources(MixAuraTests PRIVATE Tests/ProcessorTests.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/UniversalLicense.cpp)
     target_include_directories(MixAuraTests PRIVATE Source)
     target_compile_definitions(MixAuraTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
-    target_link_libraries(MixAuraTests PRIVATE juce::juce_audio_utils juce::juce_dsp MixAuraTestAssets sodium juce::juce_recommended_config_flags)
+    target_link_libraries(MixAuraTests PRIVATE juce::juce_audio_utils juce::juce_dsp MixAuraTestAssets unofficial-sodium::sodium juce::juce_recommended_config_flags)
 endif()
