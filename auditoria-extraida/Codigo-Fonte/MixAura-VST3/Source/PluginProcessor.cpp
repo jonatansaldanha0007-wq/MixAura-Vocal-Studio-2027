@@ -208,6 +208,8 @@ void MixAuraProcessor::updateFilters (double rate)
 void MixAuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
+    // Until the server authorizes this machine, preserve the incoming signal (safe bypass).
+    if (! UniversalLicense::get().isAuthorized()) return;
     const int n = buffer.getNumSamples();
     const int numCh = std::min (buffer.getNumChannels(), 2);
     if (n == 0 || numCh == 0) return;

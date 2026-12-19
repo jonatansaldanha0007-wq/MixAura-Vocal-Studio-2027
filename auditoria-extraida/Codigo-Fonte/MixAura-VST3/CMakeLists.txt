@@ -20,6 +20,12 @@ else()
     FetchContent_MakeAvailable(JUCE)
 endif()
 
+# Ed25519 response verification for the universal SONIVEX licensing API.
+set(SODIUM_DISABLE_TESTS ON CACHE BOOL "" FORCE)
+FetchContent_Declare(libsodium GIT_REPOSITORY https://github.com/jedisct1/libsodium.git GIT_TAG 1.0.20-RELEASE GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(libsodium)
+
+
 juce_add_plugin(MixAura
     COMPANY_NAME "MixAura"
     COMPANY_WEBSITE "https://mixaura.app"
@@ -42,7 +48,8 @@ juce_add_binary_data(MixAuraAssets SOURCES Resources/dragon.jpg Resources/roars/
 
 target_sources(MixAura PRIVATE
     Source/PluginProcessor.cpp
-    Source/PluginEditor.cpp)
+    Source/PluginEditor.cpp
+    Source/UniversalLicense.cpp)
 
 target_include_directories(MixAura PRIVATE Source)
 
@@ -57,6 +64,7 @@ target_link_libraries(MixAura
         juce::juce_audio_utils
         juce::juce_dsp
         MixAuraAssets
+        sodium
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
@@ -78,8 +86,8 @@ if(MIXAURA_BUILD_TESTS)
     juce_add_console_app(MixAuraTests PRODUCT_NAME "MixAuraTests")
     juce_add_binary_data(MixAuraTestAssets SOURCES Resources/dragon.jpg Resources/roars/roar_a.wav Resources/roars/roar_b.wav)
     juce_generate_juce_header(MixAuraTests)
-    target_sources(MixAuraTests PRIVATE Tests/ProcessorTests.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp)
+    target_sources(MixAuraTests PRIVATE Tests/ProcessorTests.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/UniversalLicense.cpp)
     target_include_directories(MixAuraTests PRIVATE Source)
     target_compile_definitions(MixAuraTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
-    target_link_libraries(MixAuraTests PRIVATE juce::juce_audio_utils juce::juce_dsp MixAuraTestAssets juce::juce_recommended_config_flags)
+    target_link_libraries(MixAuraTests PRIVATE juce::juce_audio_utils juce::juce_dsp MixAuraTestAssets sodium juce::juce_recommended_config_flags)
 endif()

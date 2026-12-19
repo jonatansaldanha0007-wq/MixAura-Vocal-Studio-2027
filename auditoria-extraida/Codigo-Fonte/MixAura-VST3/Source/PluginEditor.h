@@ -78,6 +78,7 @@ private:
 
     juce::TextButton abButton { "A / B" }, prevButton { "<" }, nextButton { ">" };
     juce::TextButton paramsButton { "OCULTAR PARAMETROS" };
+    juce::TextButton licenseButton { "LICENÇA / ATIVAR" };
     bool paramsHidden = false;
     juce::ToggleButton roarButton { "RUGIDO" };
     juce::Slider roarVol;

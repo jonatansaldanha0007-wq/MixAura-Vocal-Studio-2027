@@ -4,6 +4,7 @@
 #include <array>
 #include "DSP.h"
 #include "RoarPlayer.h"
+#include "UniversalLicense.h"
 
 class MixAuraProcessor : public juce::AudioProcessor
 {

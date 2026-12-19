@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 #include "Presets.h"
 #include "BinaryData.h"
+#include "UniversalLicense.h"
 
 namespace
 {
@@ -232,6 +233,20 @@ MixAuraEditor::MixAuraEditor (MixAuraProcessor& p) : AudioProcessorEditor (&p), 
     addAndMakeVisible (nextButton);
 
     // One button hides / shows every parameter control. Graphic only: nothing moves or resizes.
+    licenseButton.setTooltip ("Ativar ou consultar sua licença universal SONIVEX.");
+    licenseButton.onClick = [this] {
+        auto* panel = new UniversalLicensePanel();
+        juce::DialogWindow::LaunchOptions options;
+        options.content.setOwned (panel);
+        options.dialogTitle = "Licença universal SONIVEX";
+        options.dialogBackgroundColour = juce::Colour (0xff0a0705);
+        options.escapeKeyTriggersCloseButton = true;
+        options.useNativeTitleBar = true;
+        options.resizable = false;
+        options.launchAsync();
+    };
+    addAndMakeVisible (licenseButton);
+
     paramsButton.setComponentID ("paramsToggle");
     paramsButton.setTooltip ("Oculta ou mostra os parametros. Os valores continuam ativos.");
     paramsButton.onClick = [this] { setParamsHidden (! paramsHidden); };
@@ -375,6 +390,7 @@ void MixAuraEditor::timerCallback()
     const float target = paramsHidden ? 1.0f : 0.36f;
     dragonAlpha += (target - dragonAlpha) * (1.0f - std::exp (-dt / 0.25f));
     repaint();
+    licenseButton.setButtonText (UniversalLicense::get().isAuthorized() ? "LICENÇA: ATIVA" : "LICENÇA / ATIVAR");
     const float ceil = proc.apvts.getRawParameterValue ("ceiling")->load();
     inMeter.setLevel (proc.inPeak.exchange (0.0f), ceil, proc.inputClipped.exchange (false));
     outMeter.setLevel (proc.outTruePeak.exchange (0.0f), ceil, proc.grLimiter.load() < -0.5f);
@@ -527,6 +543,7 @@ void MixAuraEditor::resized()
     bpmLabel.setFont (font (13 * k));
 
     paramsButton.setBounds (S (856, 46, 132, 24));
+    licenseButton.setBounds (S (322, 46, 160, 24));
     roarButton.setBounds (S (322, 14, 88, 26));
     roarVol.setBounds (S (410, 16, 86, 22));
 
