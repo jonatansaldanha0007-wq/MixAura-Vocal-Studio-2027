@@ -412,7 +412,8 @@ void MixAuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     // Dragon roar: independent one-shot of a real recording, added AFTER the vocal ceiling so the vocal
     // limiter never squashes it and the meters show the vocal only. Roar peak <= -1 dBFS x volume; the
     // vocal is <= its ceiling, so the sum stays below 0 dBFS (final hard guard below).
-    roars.process (buffer.getArrayOfWritePointers(), numCh, n, get ("roarOn") > 0.5f, dbToLin (safe (get ("roarVol"), -40, 0, -12)));
+    float* roarChannels[2] = { L, R };
+    roars.process (roarChannels, numCh, n, get ("roarOn") > 0.5f, dbToLin (safe (get ("roarVol"), -40, 0, -12)));
     for (int c = 0; c < numCh; ++c)
     {
         auto* d = buffer.getWritePointer (c);
