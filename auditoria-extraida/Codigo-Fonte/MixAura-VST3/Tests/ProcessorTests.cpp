@@ -126,6 +126,31 @@ int main()
         check (quietGain < 0.9f && voiceGain > 0.95f, "CLEAN noise gate closes on low-level noise and opens on vocal signal");
     }
 
+    // CLEAN adaptive resonance test: a narrow 3.2 kHz resonance is reduced while a low vocal fundamental is preserved.
+    {
+        auto render = [] (float frequency, float amount)
+        {
+            mixaura::CleanResonance clean;
+            clean.design (48000.0, amount);
+            double inputEnergy = 0.0, outputEnergy = 0.0;
+            for (int i = 0; i < 48000; ++i)
+            {
+                const float v = 0.20f * std::sin (2.0 * mixaura::kPi * frequency * (double) i / 48000.0);
+                float l = v, r = v;
+                clean.processStereo (l, r);
+                if (i >= 12000) { inputEnergy += (double) v * v; outputEnergy += (double) l * l; }
+            }
+            return 10.0f * std::log10 ((float) (outputEnergy / std::max (1.0e-12, inputEnergy)));
+        };
+        const float resonanceOff = render (3200.0f, 0.0f);
+        const float resonanceOn = render (3200.0f, 1.0f);
+        const float fundamentalChange = std::abs (render (220.0f, 1.0f));
+        check (resonanceOn < -1.0f && resonanceOn < resonanceOff - 1.0f,
+               "CLEAN dynamically attenuates a narrow 3.2 kHz resonance (" + juce::String (resonanceOn, 2) + " dB)");
+        check (fundamentalChange < 0.35f,
+               "CLEAN preserves a 220 Hz vocal fundamental (" + juce::String (fundamentalChange, 2) + " dB change)");
+    }
+
     // De-esser integration test: a strong 8 kHz sibilant is attenuated while a 1 kHz vowel stays intact.
     {
         auto renderTone = [] (float frequency, float amount)
