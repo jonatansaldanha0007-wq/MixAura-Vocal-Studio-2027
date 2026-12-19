@@ -341,7 +341,7 @@ void MixAuraEditor::updatePanelVisibility()
     else
     {
         paramsButton.setButtonText ("OCULTAR PARAMETROS");
-        paramsButton.setBounds (S (856, 46, 132, 24));
+        paramsButton.setBounds (juce::Rectangle<float> (856.0f, 46.0f, 132.0f, 24.0f).scaled ((float) getWidth() / kW).toNearestInt());
     }
     for (auto* c : getChildren())
         if (dynamic_cast<juce::ResizableCornerComponent*> (c) != nullptr) c->setVisible (! paramsHidden); // host resize grip
