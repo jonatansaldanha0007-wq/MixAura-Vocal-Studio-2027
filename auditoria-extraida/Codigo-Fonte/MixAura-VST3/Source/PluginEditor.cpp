@@ -347,6 +347,7 @@ void MixAuraEditor::updatePanelVisibility()
                                 (juce::Component*) &roarButton, (juce::Component*) &roarVol })
         c->setVisible (! paramsHidden);
     paramsButton.setVisible (! paramsHidden);
+    licenseButton.setVisible (! paramsHidden);
     if (paramsHidden)
     {
         // No visible UI controls in dragon-only mode.
