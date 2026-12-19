@@ -626,6 +626,9 @@ int main()
         p.prepareToPlay (48000, 512);
         std::unique_ptr<juce::AudioProcessorEditor> base (p.createEditor());
         auto* ed = dynamic_cast<MixAuraEditor*> (base.get());
+        UniversalLicensePanel licensePanel;
+        check (licensePanel.getWidth() == 440 && licensePanel.getHeight() == 340,
+               "universal license activation panel opens with a usable 440x340 layout");
         juce::Array<juce::Component*> ctrls;
         for (auto* c : ed->getChildren())
             if (dynamic_cast<juce::Slider*> (c) != nullptr && c->getComponentID() != "roarVolume") ctrls.add (c);
