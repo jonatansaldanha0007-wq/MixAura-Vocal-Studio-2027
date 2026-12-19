@@ -130,7 +130,9 @@ struct CleanResonance
 {
     static constexpr int numBands = 6;
     Biquad bands[numBands];
+    Biquad referenceBands[numBands];
     float env[numBands] {};
+    float referenceEnv[numBands] {};
     float gain[numBands] {};
     float attackCoef = 0.0f, releaseCoef = 0.0f;
     float amount = 0.0f;
@@ -140,7 +142,8 @@ struct CleanResonance
     void reset() noexcept
     {
         for (auto& b : bands) b.reset();
-        for (int i = 0; i < numBands; ++i) { env[i] = 0.0f; gain[i] = 1.0f; }
+        for (auto& b : referenceBands) b.reset();
+        for (int i = 0; i < numBands; ++i) { env[i] = 0.0f; referenceEnv[i] = 0.0f; gain[i] = 1.0f; }
     }
 
     void design (double fs, float cleanAmount) noexcept
@@ -149,7 +152,11 @@ struct CleanResonance
         attackCoef = (float) std::exp (-1.0 / (0.008 * fs));
         releaseCoef = (float) std::exp (-1.0 / (0.120 * fs));
         for (int i = 0; i < numBands; ++i)
-            bands[i].design (FilterType::BandPass, fs, std::min (frequencies[i], fs * 0.40), qs[i], 0.0);
+        {
+            const double f = std::min (frequencies[i], fs * 0.40);
+            bands[i].design (FilterType::BandPass, fs, f, qs[i], 0.0);
+            referenceBands[i].design (FilterType::BandPass, fs, f, 0.7071, 0.0);
+        }
     }
 
     inline void processStereo (float& left, float& right) noexcept
@@ -161,15 +168,23 @@ struct CleanResonance
         {
             const float bl = bands[i].process (inL, 0);
             const float br = bands[i].process (inR, 1);
+            const float wideL = referenceBands[i].process (inL, 0);
+            const float wideR = referenceBands[i].process (inR, 1);
             const float detector = std::max (std::abs (bl), std::abs (br));
+            const float reference = std::max (std::abs (wideL), std::abs (wideR));
             const float ec = detector > env[i] ? attackCoef : releaseCoef;
             env[i] = ec * env[i] + (1.0f - ec) * detector;
+            referenceEnv[i] = ec * referenceEnv[i] + (1.0f - ec) * reference;
 
-            // Only sustained, clearly dominant narrow-band energy triggers reduction.
-            const float overDb = linToDb (env[i]) - (-34.0f);
-            const float maxReductionDb = 6.0f * amount;
-            const float reductionDb = overDb > 0.0f
-                ? std::min (maxReductionDb, overDb * 0.55f) : 0.0f;
+            // Compare narrow-band energy with its wider local reference instead of
+            // using an absolute dBFS threshold that would mistake quiet harmonics for defects.
+            const float dominance = env[i] / std::max (referenceEnv[i], 1.0e-5f);
+            const float dominanceAmount = std::clamp ((dominance - 0.62f) / 0.38f, 0.0f, 1.0f);
+            const float audibleFloor = dbToLin (-48.0f);
+            const float levelAmount = std::clamp ((linToDb (env[i]) + 48.0f) / 18.0f, 0.0f, 1.0f);
+            const float maxReductionDb = 3.5f * amount;
+            const float reductionDb = env[i] > audibleFloor
+                ? maxReductionDb * dominanceAmount * levelAmount : 0.0f;
             const float target = dbToLin (-reductionDb);
             const float gc = target < gain[i] ? attackCoef : releaseCoef;
             gain[i] = gc * gain[i] + (1.0f - gc) * target;
