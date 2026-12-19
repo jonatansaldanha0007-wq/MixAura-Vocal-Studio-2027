@@ -44,10 +44,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout MixAuraProcessor::createLayo
 {
     juce::AudioProcessorValueTreeState::ParameterLayout l;
     l.add (fparam ("clean", "Clean (HPF)", 20, 200, 1, 80, hzText));
-    l.add (fparam ("clarity", "Clarity", -6, 6, 0.1f, 1.5f, dbText));
-    l.add (fparam ("warmth", "Warmth", -6, 6, 0.1f, 1.0f, dbText));
-    l.add (fparam ("air", "Air", -6, 8, 0.1f, 2.0f, dbText));
-    l.add (fparam ("presence", "Presence", -6, 6, 0.1f, 1.5f, dbText));
+    l.add (fparam ("clarity", "Clarity", -6, 6, 0.1f, 0.6f, dbText));
+    l.add (fparam ("warmth", "Warmth", -6, 6, 0.1f, 0.4f, dbText));
+    l.add (fparam ("air", "Air", -6, 8, 0.1f, 0.8f, dbText));
+    l.add (fparam ("presence", "Presence", -6, 6, 0.1f, 0.6f, dbText));
     l.add (fparam ("comp", "Comp Threshold", -50, 0, 0.5f, -18, dbText));
     l.add (fparam ("deess", "De-Ess", 0, 100, 1, 40, pctText));
     l.add (fparam ("width", "Width", 0, 200, 1, 110, pctText));
@@ -59,7 +59,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MixAuraProcessor::createLayo
     l.add (fparam ("intensity", "Intensity", 0, 100, 1, 40, pctText));
     l.add (fparam ("output", "Output", -24, 24, 0.1f, 0, dbText));
 
-    const float defF[6] = { 90, 280, 800, 2500, 5000, 11000 }, defG[6] = { -2, -1.5f, 0, 1, 1, 1.5f }, defQ[6] = { 0.8f, 1.2f, 1, 1.1f, 1, 0.8f };
+    const float defF[6] = { 90, 280, 800, 2500, 5000, 11000 }, defG[6] = { -2, -1.5f, 0, 0.4f, 0.4f, 0.6f }, defQ[6] = { 0.8f, 1.2f, 1, 1.1f, 1, 0.8f };
     for (int i = 0; i < 6; ++i)
     {
         const auto n = juce::String (i + 1);
@@ -76,11 +76,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout MixAuraProcessor::createLayo
     l.add (fparam ("attack", "Comp Attack", 0.5f, 100, 0.1f, 8, msText, 10));
     l.add (fparam ("release", "Comp Release", 20, 1000, 1, 120, msText, 150));
     l.add (fparam ("knee", "Comp Knee", 0, 30, 0.1f, 6, dbText));
-    l.add (fparam ("makeup", "Comp Makeup", 0, 18, 0.1f, 4, dbText));
+    l.add (fparam ("makeup", "Comp Makeup", 0, 18, 0.1f, 2, dbText));
     l.add (fparam ("wetdry", "FX Wet/Dry", 0, 100, 1, 50, pctText));
     l.add (fparam ("bpm", "Manual BPM", 60, 200, 1, 140, [] (float v, int) { return juce::String ((int) std::round (v)) + " BPM"; }));
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "sync", 1 }, "Sync to Host BPM", true));
-    l.add (fparam ("magic", "Magic", 0, 100, 1, 87, pctText));
+    l.add (fparam ("magic", "Magic", 0, 100, 1, 35, pctText));
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "magicOn", 1 }, "Magic A/B", true));
     l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "quality", 1 }, "Quality", juce::StringArray { "Eco", "Normal", "Alta" }, 1));
     // Dragon roar one-shots (real recordings loaded from disk, see RoarPlayer). Independent of the vocal chain.
