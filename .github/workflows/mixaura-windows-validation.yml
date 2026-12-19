@@ -9,6 +9,7 @@ on:
       - 'auditoria-extraida/Codigo-Fonte/MixAura-VST3/**'
       - '.github/workflows/mixaura-windows-validation.yml'
   pull_request:
+    types: [opened, synchronize, reopened, edited]
     branches:
       - improve-vocal-dsp-deesser
   workflow_dispatch:
