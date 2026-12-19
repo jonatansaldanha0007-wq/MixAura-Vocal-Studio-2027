@@ -242,9 +242,18 @@ MixAuraEditor::MixAuraEditor (MixAuraProcessor& p) : AudioProcessorEditor (&p), 
         options.dialogTitle = "Licença universal SONIVEX";
         options.dialogBackgroundColour = juce::Colour (0xff0a0705);
         options.escapeKeyTriggersCloseButton = true;
-        options.useNativeTitleBar = true;
+        // Use JUCE's own title bar so the native shell cannot open a tiny,
+        // title-bar-only window on hosts that report a zero content size.
+        options.useNativeTitleBar = false;
         options.resizable = false;
-        options.launchAsync();
+        if (auto* dialog = options.launchAsync())
+        {
+            // Force the actual dialog content size after the async window exists.
+            dialog->setContentComponentSize (440, 340);
+            dialog->centreWithSize (484, 384);
+            dialog->setVisible (true);
+            dialog->toFront (true);
+        }
     };
     addAndMakeVisible (licenseButton);
 
