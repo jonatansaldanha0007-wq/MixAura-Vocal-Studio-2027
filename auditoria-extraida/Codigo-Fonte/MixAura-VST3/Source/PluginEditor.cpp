@@ -249,8 +249,8 @@ MixAuraEditor::MixAuraEditor (MixAuraProcessor& p) : AudioProcessorEditor (&p), 
         if (auto* dialog = options.launchAsync())
         {
             // Force the actual dialog content size after the async window exists.
-            dialog->setContentComponentSize (440, 340);
-            dialog->centreWithSize (484, 384);
+            dialog->setContentComponentSize (440, 230);
+            dialog->centreWithSize (484, 274);
             dialog->setVisible (true);
             dialog->toFront (true);
         }
