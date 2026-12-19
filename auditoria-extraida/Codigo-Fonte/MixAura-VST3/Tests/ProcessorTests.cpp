@@ -623,15 +623,24 @@ int main()
         for (auto* c : ctrls) boundsBefore.add (c->getBounds());
         setParam (p, "clarity", 4.2f); setParam (p, "eq3g", -3.0f);
         auto* btn = dynamic_cast<juce::Button*> (ed->findChildWithID ("paramsToggle"));
+        auto* lic = dynamic_cast<juce::Button*> (ed->findChildWithID ("licenseToggle"));
+        check (btn != nullptr && lic != nullptr, "parameter and license controls have stable component IDs");
         btn->onClick(); // same handler a mouse click runs
         bool allHidden = true;
         for (auto* c : ctrls) allHidden = allHidden && ! c->isVisible();
         check (ed->areParamsHidden() && allHidden, "OCULTAR hides all " + juce::String (ctrls.size()) + " parameter controls");
-        bool nothingVisible = true; juce::String still;
+        bool onlyPersistentControls = btn != nullptr && lic != nullptr && btn->isVisible() && lic->isVisible();
+        juce::String unexpected;
         for (auto* c : ed->getChildren())
-            if (c->isVisible() && dynamic_cast<juce::TooltipWindow*> (c) == nullptr) { nothingVisible = false; still = c->getComponentID() + " " + c->getBounds().toString(); }
-        check (nothingVisible && ed->getWidth() == 1000 && ed->getHeight() == 700,
-               "dragon-only mode: all controls including toggle hidden; window 1000x700 " + still);
+            if (c->isVisible() && c != btn && c != lic && dynamic_cast<juce::TooltipWindow*> (c) == nullptr)
+            { onlyPersistentControls = false; unexpected = c->getComponentID() + " " + c->getBounds().toString(); }
+        check (onlyPersistentControls && ed->getWidth() == 1000 && ed->getHeight() == 700,
+               "dragon-only mode keeps parameter-toggle and license buttons reachable; no other controls visible " + unexpected);
+        btn->onClick();
+        check (! ed->areParamsHidden() && btn->isVisible(), "clicking persistent toggle restores the parameter panel");
+        btn->onClick();
+        check (ed->areParamsHidden() && btn->isVisible() && lic->isVisible(),
+               "hiding again never hides the parameter-toggle or license button");
         const float t0 = ed->getAnimationTime();
         for (int i = 0; i < 30; ++i) { juce::Thread::sleep (33); ed->tickForTest(); }
         check (ed->getDragonOpacity() > 0.95f, "dragon fades to full presence in dragon-only mode (" + juce::String (ed->getDragonOpacity(), 2) + ")");
