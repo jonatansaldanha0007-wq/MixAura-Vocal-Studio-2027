@@ -584,8 +584,9 @@ void MixAuraEditor::resized()
             eq.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, (int) (sw * k), (int) (14 * k));
         }
     }
-    const float cw = 264.0f / 3;
+    const float cw = 264.0f / 3.0f;
     for (int i = 0; i < 5; ++i)
-        place (compKnobs[(size_t) i], 664 + (i % 3) * cw, 490 + (i / 3) * 100, cw, 98, 15);
-    place (wetDry, 664 + 2 * cw, 590, cw, 98, 15);
+        place (compKnobs[(size_t) i], 664.0f + (float) (i % 3) * cw,
+               490.0f + (float) (i / 3) * 100.0f, cw, 98.0f, 15.0f);
+    place (wetDry, 664.0f + 2.0f * cw, 590.0f, cw, 98.0f, 15.0f);
 }
