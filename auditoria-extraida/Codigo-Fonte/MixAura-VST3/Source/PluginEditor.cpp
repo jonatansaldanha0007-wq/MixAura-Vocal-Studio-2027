@@ -264,7 +264,7 @@ MixAuraEditor::MixAuraEditor (MixAuraProcessor& p) : AudioProcessorEditor (&p), 
     setResizable (true, true);
     setResizeLimits (840, 525, 3840, 2400);
     getConstrainer()->setFixedAspectRatio (kW / kH);
-    setSize (900, 630);
+    setSize (1000, 700);
     updatePanelVisibility();
     timerCallback();
     setWantsKeyboardFocus (true);
@@ -326,17 +326,15 @@ void MixAuraEditor::updatePanelVisibility()
     for (auto& k : compKnobs) { k.slider.setVisible (show (2)); k.label.setVisible (show (2)); }
     wetDry.slider.setVisible (show (2)); wetDry.label.setVisible (show (2));
     grLabel.setVisible (show (3));
-    // Keep the restore control reachable in dragon-only mode; all audio controls remain hidden.
+    // Dragon-only mode hides every control. H / Esc and double-click restore the panel.
     for (juce::Component* c : { (juce::Component*) &inMeter, (juce::Component*) &outMeter, (juce::Component*) &presetBox,
                                 (juce::Component*) &prevButton, (juce::Component*) &nextButton, (juce::Component*) &qualityBox,
                                 (juce::Component*) &roarButton, (juce::Component*) &roarVol })
         c->setVisible (! paramsHidden);
-    paramsButton.setVisible (true);
+    paramsButton.setVisible (! paramsHidden);
     if (paramsHidden)
     {
-        paramsButton.setButtonText ("MOSTRAR");
-        paramsButton.setBounds (getWidth() - 104, 8, 94, 28);
-        paramsButton.toFront (false);
+        // No visible UI controls in dragon-only mode.
     }
     else
     {
