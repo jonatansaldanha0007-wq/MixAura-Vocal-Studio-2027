@@ -58,6 +58,7 @@ public:
     }
 
     int numEmbedded() const noexcept { return (int) embedded.size(); }
+    int numLoaded() const noexcept { return (int) (embedded.size() + userSounds.size()); }
 
     bool hasSoundFor (int preset) const noexcept
     {
