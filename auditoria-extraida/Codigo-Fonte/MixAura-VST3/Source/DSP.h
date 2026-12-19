@@ -136,6 +136,65 @@ struct CleanResonance
     }
 };
 
+/** Vocal de-esser with a dedicated sibilance detector and split-band attenuation.
+    The detector listens to a broad 4.5–12 kHz region while only the upper crossover band
+    is attenuated. This avoids reacting to ordinary vocal fundamentals and low-mid energy. */
+struct DeEsser
+{
+    Biquad detectorHp, detectorLp;
+    float env = 0.0f, gain = 1.0f, lastGrDb = 0.0f;
+    float detectorAttack = 0.0f, detectorRelease = 0.0f;
+    float gainAttack = 0.0f, gainRelease = 0.0f;
+    float thresholdDb = -32.0f, ratio = 8.0f, rangeDb = 7.0f;
+
+    void prepare (double fs) noexcept
+    {
+        detectorHp.design (FilterType::HighPass, fs, 4500.0, 0.7071, 0.0);
+        detectorLp.design (FilterType::LowPass, fs, std::min (12000.0, fs * 0.40), 0.7071, 0.0);
+        detectorAttack = (float) std::exp (-1.0 / (0.0005 * fs));
+        detectorRelease = (float) std::exp (-1.0 / (0.070 * fs));
+        gainAttack = (float) std::exp (-1.0 / (0.0008 * fs));
+        gainRelease = (float) std::exp (-1.0 / (0.080 * fs));
+        reset();
+    }
+
+    void reset() noexcept
+    {
+        detectorHp.reset(); detectorLp.reset();
+        env = 0.0f; gain = 1.0f; lastGrDb = 0.0f;
+    }
+
+    void setAmount (float amount) noexcept
+    {
+        const float a = std::clamp (amount, 0.0f, 1.0f);
+        thresholdDb = -14.0f - 24.0f * a;
+        ratio = 2.0f + 8.0f * a;
+        rangeDb = 1.0f + 9.0f * a;
+    }
+
+    inline float process (float left, float right, float amount) noexcept
+    {
+        if (amount <= 0.0001f)
+        {
+            gain = 1.0f; env = 0.0f; lastGrDb = 0.0f;
+            return 1.0f;
+        }
+        const float dl = detectorLp.process (detectorHp.process (left, 0), 0);
+        const float dr = detectorLp.process (detectorHp.process (right, 1), 1);
+        const float detector = std::max (std::abs (dl), std::abs (dr));
+        const float ec = detector > env ? detectorAttack : detectorRelease;
+        env = ec * env + (1.0f - ec) * detector;
+        const float overDb = linToDb (env) - thresholdDb;
+        const float reductionDb = overDb > 0.0f
+            ? std::min (rangeDb, overDb * (1.0f - 1.0f / ratio)) : 0.0f;
+        const float target = dbToLin (-reductionDb);
+        const float gc = target < gain ? gainAttack : gainRelease;
+        gain = gc * gain + (1.0f - gc) * target;
+        lastGrDb = linToDb (gain);
+        return gain;
+    }
+};
+
 /** Feed-forward, stereo-linked peak compressor with soft knee. */
 struct Compressor
 {
