@@ -262,13 +262,14 @@ void MixAuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     comp.setTimes (fs, safe (get ("attack"), 0.5f, 100, 8), safe (get ("release"), 20, 1000, 120));
     magicComp.threshold = -10 - m * 14; magicComp.ratio = 1 + m * 3; magicComp.knee = 10; magicComp.makeupDb = m * 3;
     magicComp.setTimes (fs, 5, 150);
-    satK = 1 + m * 6;
+    // Gentle, level-preserving soft saturation; avoid the aggressive 6x drive of the previous curve.
+    satK = 1.0f + m * 1.5f;
 
     sOut.setTargetValue (dbToLin (kStagingDb + safe (get ("output"), -24, 24, 0)));
     sDry.setTargetValue (dryMul);
     sDelay.setTargetValue (safe (get ("delay"), 0, 100, 15) / 100.0f * 0.7f * wet);
     sRev.setTargetValue (std::min (1.0f, safe (get ("reverb"), 0, 100, 18) / 100.0f + 0.1f * m) * 0.8f * wet);
-    sSatWet.setTargetValue (0.5f * m);
+    sSatWet.setTargetValue (0.15f * m);
     sWidth.setTargetValue (width);
     sHaas.setTargetValue (std::max (0.0f, width - 1) * 0.35f);
     delaySamples.setTargetValue ((float) std::min (3.0 * fs, 60.0 / bpm * kDivisionBeats[division] * fs));
@@ -325,7 +326,7 @@ void MixAuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 
         const float sw = sSatWet.getNextValue();
         for (int c = 0; c < 2; ++c)
-            s[c] = s[c] * (1 - sw) + sw * std::tanh (satK * s[c]) / satK;
+            s[c] = s[c] * (1.0f - sw) + sw * (std::tanh (satK * s[c]) / satK);
 
         // Mid/Side width + Haas decorrelation (gives width to mono vocals)
         const float mid = 0.5f * (s[0] + s[1]);
