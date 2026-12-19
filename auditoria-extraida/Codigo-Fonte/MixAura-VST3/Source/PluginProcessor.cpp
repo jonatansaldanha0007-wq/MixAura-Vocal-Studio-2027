@@ -44,10 +44,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout MixAuraProcessor::createLayo
 {
     juce::AudioProcessorValueTreeState::ParameterLayout l;
     l.add (fparam ("clean", "Clean (HPF)", 20, 200, 1, 80, hzText));
-    l.add (fparam ("clarity", "Clarity", -6, 6, 0.1f, 1.5f, dbText));
-    l.add (fparam ("warmth", "Warmth", -6, 6, 0.1f, 1.0f, dbText));
-    l.add (fparam ("air", "Air", -6, 8, 0.1f, 2.0f, dbText));
-    l.add (fparam ("presence", "Presence", -6, 6, 0.1f, 1.5f, dbText));
+    l.add (fparam ("clarity", "Clarity", -6, 6, 0.1f, 0.6f, dbText));
+    l.add (fparam ("warmth", "Warmth", -6, 6, 0.1f, 0.4f, dbText));
+    l.add (fparam ("air", "Air", -6, 8, 0.1f, 0.8f, dbText));
+    l.add (fparam ("presence", "Presence", -6, 6, 0.1f, 0.6f, dbText));
     l.add (fparam ("comp", "Comp Threshold", -50, 0, 0.5f, -18, dbText));
     l.add (fparam ("deess", "De-Ess", 0, 100, 1, 40, pctText));
     l.add (fparam ("width", "Width", 0, 200, 1, 110, pctText));
@@ -59,7 +59,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MixAuraProcessor::createLayo
     l.add (fparam ("intensity", "Intensity", 0, 100, 1, 40, pctText));
     l.add (fparam ("output", "Output", -24, 24, 0.1f, 0, dbText));
 
-    const float defF[6] = { 90, 280, 800, 2500, 5000, 11000 }, defG[6] = { -2, -1.5f, 0, 1, 1, 1.5f }, defQ[6] = { 0.8f, 1.2f, 1, 1.1f, 1, 0.8f };
+    const float defF[6] = { 90, 280, 800, 2500, 5000, 11000 }, defG[6] = { -2, -1.5f, 0, 0.4f, 0.4f, 0.6f }, defQ[6] = { 0.8f, 1.2f, 1, 1.1f, 1, 0.8f };
     for (int i = 0; i < 6; ++i)
     {
         const auto n = juce::String (i + 1);
@@ -76,11 +76,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout MixAuraProcessor::createLayo
     l.add (fparam ("attack", "Comp Attack", 0.5f, 100, 0.1f, 8, msText, 10));
     l.add (fparam ("release", "Comp Release", 20, 1000, 1, 120, msText, 150));
     l.add (fparam ("knee", "Comp Knee", 0, 30, 0.1f, 6, dbText));
-    l.add (fparam ("makeup", "Comp Makeup", 0, 18, 0.1f, 4, dbText));
+    l.add (fparam ("makeup", "Comp Makeup", 0, 18, 0.1f, 2, dbText));
     l.add (fparam ("wetdry", "FX Wet/Dry", 0, 100, 1, 50, pctText));
     l.add (fparam ("bpm", "Manual BPM", 60, 200, 1, 140, [] (float v, int) { return juce::String ((int) std::round (v)) + " BPM"; }));
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "sync", 1 }, "Sync to Host BPM", true));
-    l.add (fparam ("magic", "Magic", 0, 100, 1, 87, pctText));
+    l.add (fparam ("magic", "Magic", 0, 100, 1, 35, pctText));
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "magicOn", 1 }, "Magic A/B", true));
     l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "quality", 1 }, "Quality", juce::StringArray { "Eco", "Normal", "Alta" }, 1));
     // Dragon roar one-shots (real recordings loaded from disk, see RoarPlayer). Independent of the vocal chain.
@@ -96,6 +96,8 @@ MixAuraProcessor::MixAuraProcessor()
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "MixAuraState", createLayout())
 {
+    // Initialize shared licensing state on the host thread, never for the first time in processBlock.
+    (void) UniversalLicense::get();
     // Embedded real lion recordings (public domain, see Resources/roars/LICENCA-ROARS.txt): play out of the box.
     roars.loadEmbedded (0, BinaryData::roar_a_wav, BinaryData::roar_a_wavSize);
     roars.loadEmbedded (1, BinaryData::roar_b_wav, BinaryData::roar_b_wavSize);
@@ -194,10 +196,10 @@ void MixAuraProcessor::updateFilters (double rate)
     presence.design (FilterType::Peak, rate, 5000, 0.9, safe (get ("presence"), -6, 6, 0));
     air.design (FilterType::HighShelf, rate, 11000, 0.7071, safe (get ("air"), -6, 8, 0));
 
-    lp1.design (FilterType::LowPass, rate, 5500, 0.7071, 0);
-    lp2.design (FilterType::LowPass, rate, 5500, 0.7071, 0);
-    hp1.design (FilterType::HighPass, rate, 5500, 0.7071, 0);
-    hp2.design (FilterType::HighPass, rate, 5500, 0.7071, 0);
+    lp1.design (FilterType::LowPass, rate, 4500, 0.7071, 0);
+    lp2.design (FilterType::LowPass, rate, 4500, 0.7071, 0);
+    hp1.design (FilterType::HighPass, rate, 4500, 0.7071, 0);
+    hp2.design (FilterType::HighPass, rate, 4500, 0.7071, 0);
     haasHp.design (FilterType::HighPass, rate, 300, 0.7071, 0);
     dHp.design (FilterType::HighPass, rate, 250, 0.7071, 0);
     const float bright = safe (get ("bright"), 1000, 16000, 7000);
@@ -208,6 +210,10 @@ void MixAuraProcessor::updateFilters (double rate)
 void MixAuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
+    // Until the server authorizes this machine, preserve the incoming signal (safe bypass).
+#if ! defined (MIXAURA_DISABLE_LICENSE_GATE)
+    if (! UniversalLicense::get().isAuthorized()) return;
+#endif
     const int n = buffer.getNumSamples();
     const int numCh = std::min (buffer.getNumChannels(), 2);
     if (n == 0 || numCh == 0) return;
@@ -260,15 +266,16 @@ void MixAuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     comp.knee = safe (get ("knee"), 0, 30, 6);
     comp.makeupDb = safe (get ("makeup"), 0, 18, 4);
     comp.setTimes (fs, safe (get ("attack"), 0.5f, 100, 8), safe (get ("release"), 20, 1000, 120));
-    magicComp.threshold = -10 - m * 14; magicComp.ratio = 1 + m * 3; magicComp.knee = 10; magicComp.makeupDb = m * 3;
+    magicComp.threshold = -10 - m * 14; magicComp.ratio = 1 + m * 2; magicComp.knee = 10; magicComp.makeupDb = m * 1.5f;
     magicComp.setTimes (fs, 5, 150);
-    satK = 1 + m * 6;
+    // Gentle, level-preserving soft saturation; avoid the aggressive 6x drive of the previous curve.
+    satK = 1.0f + m * 1.5f;
 
     sOut.setTargetValue (dbToLin (kStagingDb + safe (get ("output"), -24, 24, 0)));
     sDry.setTargetValue (dryMul);
     sDelay.setTargetValue (safe (get ("delay"), 0, 100, 15) / 100.0f * 0.7f * wet);
     sRev.setTargetValue (std::min (1.0f, safe (get ("reverb"), 0, 100, 18) / 100.0f + 0.1f * m) * 0.8f * wet);
-    sSatWet.setTargetValue (0.5f * m);
+    sSatWet.setTargetValue (0.15f * m);
     sWidth.setTargetValue (width);
     sHaas.setTargetValue (std::max (0.0f, width - 1) * 0.35f);
     delaySamples.setTargetValue ((float) std::min (3.0 * fs, 60.0 / bpm * kDivisionBeats[division] * fs));
@@ -314,7 +321,7 @@ void MixAuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
             lo[c] = lp2.process (lp1.process (v, c), c);
             hi[c] = hp2.process (hp1.process (v, c), c);
         }
-        // De-esser: compress only the band above 5.5 kHz (dynamic EQ)
+        // De-esser: split-band attenuation begins at 4.5 kHz to cover lower vocal sibilance.
         const float dg = deess.process (detectorInput[0], detectorInput[1], deessAmt);
         float s[2] = { lo[0] + hi[0] * dg, lo[1] + hi[1] * dg };
 
@@ -325,7 +332,7 @@ void MixAuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 
         const float sw = sSatWet.getNextValue();
         for (int c = 0; c < 2; ++c)
-            s[c] = s[c] * (1 - sw) + sw * std::tanh (satK * s[c]) / satK;
+            s[c] = s[c] * (1.0f - sw) + sw * (std::tanh (satK * s[c]) / satK);
 
         // Mid/Side width + Haas decorrelation (gives width to mono vocals)
         const float mid = 0.5f * (s[0] + s[1]);

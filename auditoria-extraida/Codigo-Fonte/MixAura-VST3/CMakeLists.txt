@@ -20,6 +20,10 @@ else()
     FetchContent_MakeAvailable(JUCE)
 endif()
 
+# Ed25519 response verification for the universal SONIVEX licensing API (installed by vcpkg).
+find_package(unofficial-sodium CONFIG REQUIRED)
+
+
 juce_add_plugin(MixAura
     COMPANY_NAME "MixAura"
     COMPANY_WEBSITE "https://mixaura.app"
@@ -42,7 +46,8 @@ juce_add_binary_data(MixAuraAssets SOURCES Resources/dragon.jpg Resources/roars/
 
 target_sources(MixAura PRIVATE
     Source/PluginProcessor.cpp
-    Source/PluginEditor.cpp)
+    Source/PluginEditor.cpp
+    Source/UniversalLicense.cpp)
 
 target_include_directories(MixAura PRIVATE Source)
 
@@ -50,13 +55,15 @@ target_compile_definitions(MixAura PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
-    JUCE_DISPLAY_SPLASH_SCREEN=0)
+    JUCE_DISPLAY_SPLASH_SCREEN=0
+    SODIUM_STATIC=1)
 
 target_link_libraries(MixAura
     PRIVATE
         juce::juce_audio_utils
         juce::juce_dsp
         MixAuraAssets
+        unofficial-sodium::sodium
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
@@ -78,8 +85,8 @@ if(MIXAURA_BUILD_TESTS)
     juce_add_console_app(MixAuraTests PRODUCT_NAME "MixAuraTests")
     juce_add_binary_data(MixAuraTestAssets SOURCES Resources/dragon.jpg Resources/roars/roar_a.wav Resources/roars/roar_b.wav)
     juce_generate_juce_header(MixAuraTests)
-    target_sources(MixAuraTests PRIVATE Tests/ProcessorTests.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp)
+    target_sources(MixAuraTests PRIVATE Tests/ProcessorTests.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/UniversalLicense.cpp)
     target_include_directories(MixAuraTests PRIVATE Source)
-    target_compile_definitions(MixAuraTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
-    target_link_libraries(MixAuraTests PRIVATE juce::juce_audio_utils juce::juce_dsp MixAuraTestAssets juce::juce_recommended_config_flags)
+    target_compile_definitions(MixAuraTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_DISPLAY_SPLASH_SCREEN=0 SODIUM_STATIC=1 MIXAURA_DISABLE_LICENSE_GATE=1)
+    target_link_libraries(MixAuraTests PRIVATE juce::juce_audio_utils juce::juce_dsp MixAuraTestAssets unofficial-sodium::sodium juce::juce_recommended_config_flags)
 endif()

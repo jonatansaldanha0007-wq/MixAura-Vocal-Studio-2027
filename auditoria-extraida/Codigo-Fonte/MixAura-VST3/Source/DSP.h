@@ -21,9 +21,48 @@ enum class FilterType { Peak, LowShelf, HighShelf, HighPass, LowPass, BandPass }
 struct Biquad
 {
     double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+    double targetB0 = 1, targetB1 = 0, targetB2 = 0, targetA1 = 0, targetA2 = 0;
+    double stepB0 = 0, stepB1 = 0, stepB2 = 0, stepA1 = 0, stepA2 = 0;
+    int coefficientRampRemaining = 0;
+    bool coefficientsInitialized = false;
     double z1[2] {}, z2[2] {};
 
     void reset() noexcept { z1[0] = z1[1] = z2[0] = z2[1] = 0; }
+
+    void setTargetCoefficients (double nb0, double nb1, double nb2, double na1, double na2) noexcept
+    {
+        if (! coefficientsInitialized)
+        {
+            b0 = targetB0 = nb0; b1 = targetB1 = nb1; b2 = targetB2 = nb2;
+            a1 = targetA1 = na1; a2 = targetA2 = na2;
+            coefficientsInitialized = true;
+            coefficientRampRemaining = 0;
+            return;
+        }
+
+        // Do not restart a ramp when the host repeats unchanged automation values each block.
+        if (nb0 == targetB0 && nb1 == targetB1 && nb2 == targetB2 && na1 == targetA1 && na2 == targetA2)
+            return;
+
+        targetB0 = nb0; targetB1 = nb1; targetB2 = nb2; targetA1 = na1; targetA2 = na2;
+        constexpr int rampSamples = 64;
+        coefficientRampRemaining = rampSamples;
+        stepB0 = (targetB0 - b0) / rampSamples;
+        stepB1 = (targetB1 - b1) / rampSamples;
+        stepB2 = (targetB2 - b2) / rampSamples;
+        stepA1 = (targetA1 - a1) / rampSamples;
+        stepA2 = (targetA2 - a2) / rampSamples;
+    }
+
+    inline void smoothCoefficients() noexcept
+    {
+        if (coefficientRampRemaining <= 0) return;
+        b0 += stepB0; b1 += stepB1; b2 += stepB2; a1 += stepA1; a2 += stepA2;
+        if (--coefficientRampRemaining == 0)
+        {
+            b0 = targetB0; b1 = targetB1; b2 = targetB2; a1 = targetA1; a2 = targetA2;
+        }
+    }
 
     void design (FilterType type, double fs, double freq, double q, double gainDb) noexcept
     {
@@ -77,11 +116,14 @@ struct Biquad
                 na0 = 1 + alpha; na1 = -2 * cw; na2 = 1 - alpha;
                 break;
         }
-        b0 = nb0 / na0; b1 = nb1 / na0; b2 = nb2 / na0; a1 = na1 / na0; a2 = na2 / na0;
+        setTargetCoefficients (nb0 / na0, nb1 / na0, nb2 / na0, na1 / na0, na2 / na0);
     }
 
     inline float process (float x, int ch) noexcept
     {
+        // Advance the shared coefficient ramp once per stereo frame, before channel 0.
+        // Both channels therefore use identical coefficients and retain stereo symmetry.
+        if (ch == 0) smoothCoefficients();
         const double y = b0 * x + z1[ch];
         z1[ch] = b1 * x - a1 * y + z2[ch];
         z2[ch] = b2 * x - a2 * y;
@@ -130,7 +172,9 @@ struct CleanResonance
 {
     static constexpr int numBands = 6;
     Biquad bands[numBands];
+    Biquad referenceBands[numBands];
     float env[numBands] {};
+    float referenceEnv[numBands] {};
     float gain[numBands] {};
     float attackCoef = 0.0f, releaseCoef = 0.0f;
     float amount = 0.0f;
@@ -140,7 +184,8 @@ struct CleanResonance
     void reset() noexcept
     {
         for (auto& b : bands) b.reset();
-        for (int i = 0; i < numBands; ++i) { env[i] = 0.0f; gain[i] = 1.0f; }
+        for (auto& b : referenceBands) b.reset();
+        for (int i = 0; i < numBands; ++i) { env[i] = 0.0f; referenceEnv[i] = 0.0f; gain[i] = 1.0f; }
     }
 
     void design (double fs, float cleanAmount) noexcept
@@ -149,7 +194,11 @@ struct CleanResonance
         attackCoef = (float) std::exp (-1.0 / (0.008 * fs));
         releaseCoef = (float) std::exp (-1.0 / (0.120 * fs));
         for (int i = 0; i < numBands; ++i)
-            bands[i].design (FilterType::BandPass, fs, std::min (frequencies[i], fs * 0.40), qs[i], 0.0);
+        {
+            const double f = std::min (frequencies[i], fs * 0.40);
+            bands[i].design (FilterType::BandPass, fs, f, qs[i], 0.0);
+            referenceBands[i].design (FilterType::BandPass, fs, f, 0.7071, 0.0);
+        }
     }
 
     inline void processStereo (float& left, float& right) noexcept
@@ -161,15 +210,23 @@ struct CleanResonance
         {
             const float bl = bands[i].process (inL, 0);
             const float br = bands[i].process (inR, 1);
+            const float wideL = referenceBands[i].process (inL, 0);
+            const float wideR = referenceBands[i].process (inR, 1);
             const float detector = std::max (std::abs (bl), std::abs (br));
+            const float reference = std::max (std::abs (wideL), std::abs (wideR));
             const float ec = detector > env[i] ? attackCoef : releaseCoef;
             env[i] = ec * env[i] + (1.0f - ec) * detector;
+            referenceEnv[i] = ec * referenceEnv[i] + (1.0f - ec) * reference;
 
-            // Only sustained, clearly dominant narrow-band energy triggers reduction.
-            const float overDb = linToDb (env[i]) - (-34.0f);
-            const float maxReductionDb = 6.0f * amount;
-            const float reductionDb = overDb > 0.0f
-                ? std::min (maxReductionDb, overDb * 0.55f) : 0.0f;
+            // Compare narrow-band energy with its wider local reference instead of
+            // using an absolute dBFS threshold that would mistake quiet harmonics for defects.
+            const float dominance = env[i] / std::max (referenceEnv[i], 1.0e-5f);
+            const float dominanceAmount = std::clamp ((dominance - 0.62f) / 0.38f, 0.0f, 1.0f);
+            const float audibleFloor = dbToLin (-48.0f);
+            const float levelAmount = std::clamp ((linToDb (env[i]) + 48.0f) / 18.0f, 0.0f, 1.0f);
+            const float maxReductionDb = 3.5f * amount;
+            const float reductionDb = env[i] > audibleFloor
+                ? maxReductionDb * dominanceAmount * levelAmount : 0.0f;
             const float target = dbToLin (-reductionDb);
             const float gc = target < gain[i] ? attackCoef : releaseCoef;
             gain[i] = gc * gain[i] + (1.0f - gc) * target;

@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 #include "Presets.h"
 #include "BinaryData.h"
+#include "UniversalLicense.h"
 
 namespace
 {
@@ -231,7 +232,31 @@ MixAuraEditor::MixAuraEditor (MixAuraProcessor& p) : AudioProcessorEditor (&p), 
     addAndMakeVisible (prevButton);
     addAndMakeVisible (nextButton);
 
-    // One button hides / shows every parameter control. Graphic only: nothing moves or resizes.
+    // Licensing must remain reachable even when the parameter panel is hidden.
+    licenseButton.setComponentID ("licenseToggle");
+    licenseButton.setTooltip ("Ativar ou consultar sua licença universal SONIVEX.");
+    licenseButton.onClick = [this] {
+        auto* panel = new UniversalLicensePanel();
+        juce::DialogWindow::LaunchOptions options;
+        options.content.setOwned (panel);
+        options.dialogTitle = "Licença universal SONIVEX";
+        options.dialogBackgroundColour = juce::Colour (0xff0a0705);
+        options.escapeKeyTriggersCloseButton = true;
+        // Use JUCE's own title bar so the native shell cannot open a tiny,
+        // title-bar-only window on hosts that report a zero content size.
+        options.useNativeTitleBar = false;
+        options.resizable = false;
+        if (auto* dialog = options.launchAsync())
+        {
+            // Force the actual dialog content size after the async window exists.
+            dialog->setContentComponentSize (440, 230);
+            dialog->centreWithSize (484, 274);
+            dialog->setVisible (true);
+            dialog->toFront (true);
+        }
+    };
+    addAndMakeVisible (licenseButton);
+
     paramsButton.setComponentID ("paramsToggle");
     paramsButton.setTooltip ("Oculta ou mostra os parametros. Os valores continuam ativos.");
     paramsButton.onClick = [this] { setParamsHidden (! paramsHidden); };
@@ -264,7 +289,7 @@ MixAuraEditor::MixAuraEditor (MixAuraProcessor& p) : AudioProcessorEditor (&p), 
     setResizable (true, true);
     setResizeLimits (840, 525, 3840, 2400);
     getConstrainer()->setFixedAspectRatio (kW / kH);
-    setSize (900, 630);
+    setSize (1000, 700);
     updatePanelVisibility();
     timerCallback();
     setWantsKeyboardFocus (true);
@@ -326,23 +351,19 @@ void MixAuraEditor::updatePanelVisibility()
     for (auto& k : compKnobs) { k.slider.setVisible (show (2)); k.label.setVisible (show (2)); }
     wetDry.slider.setVisible (show (2)); wetDry.label.setVisible (show (2));
     grLabel.setVisible (show (3));
-    // Keep the restore control reachable in dragon-only mode; all audio controls remain hidden.
+    // Dragon-only mode hides every control. H / Esc and double-click restore the panel.
     for (juce::Component* c : { (juce::Component*) &inMeter, (juce::Component*) &outMeter, (juce::Component*) &presetBox,
                                 (juce::Component*) &prevButton, (juce::Component*) &nextButton, (juce::Component*) &qualityBox,
                                 (juce::Component*) &roarButton, (juce::Component*) &roarVol })
         c->setVisible (! paramsHidden);
+    // These two navigation controls are deliberately persistent: otherwise the user could
+    // hide the parameter panel and lose the only mouse control that restores it.
     paramsButton.setVisible (true);
-    if (paramsHidden)
-    {
-        paramsButton.setButtonText ("MOSTRAR");
-        paramsButton.setBounds (getWidth() - 104, 8, 94, 28);
-        paramsButton.toFront (false);
-    }
-    else
-    {
-        paramsButton.setButtonText ("OCULTAR PARAMETROS");
-        paramsButton.setBounds (juce::Rectangle<float> (856.0f, 46.0f, 132.0f, 24.0f).scaled ((float) getWidth() / kW).toNearestInt());
-    }
+    licenseButton.setVisible (true);
+    paramsButton.setButtonText (paramsHidden ? "MOSTRAR PARAMETROS" : "OCULTAR PARAMETROS");
+    const float layoutScale = (float) getWidth() / kW;
+    paramsButton.setBounds (juce::roundToInt (856.0f * layoutScale), juce::roundToInt (46.0f * layoutScale),
+                            juce::roundToInt (132.0f * layoutScale), juce::roundToInt (24.0f * layoutScale));
     for (auto* c : getChildren())
         if (dynamic_cast<juce::ResizableCornerComponent*> (c) != nullptr) c->setVisible (! paramsHidden); // host resize grip
     if (paramsHidden && isShowing()) grabKeyboardFocus();
@@ -375,6 +396,7 @@ void MixAuraEditor::timerCallback()
     const float target = paramsHidden ? 1.0f : 0.36f;
     dragonAlpha += (target - dragonAlpha) * (1.0f - std::exp (-dt / 0.25f));
     repaint();
+    licenseButton.setButtonText (UniversalLicense::get().isAuthorized() ? "LICENÇA: ATIVA" : "LICENÇA / ATIVAR");
     const float ceil = proc.apvts.getRawParameterValue ("ceiling")->load();
     inMeter.setLevel (proc.inPeak.exchange (0.0f), ceil, proc.inputClipped.exchange (false));
     outMeter.setLevel (proc.outTruePeak.exchange (0.0f), ceil, proc.grLimiter.load() < -0.5f);
@@ -527,6 +549,7 @@ void MixAuraEditor::resized()
     bpmLabel.setFont (font (13 * k));
 
     paramsButton.setBounds (S (856, 46, 132, 24));
+    licenseButton.setBounds (S (322, 46, 160, 24));
     roarButton.setBounds (S (322, 14, 88, 26));
     roarVol.setBounds (S (410, 16, 86, 22));
 
@@ -566,8 +589,9 @@ void MixAuraEditor::resized()
             eq.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, (int) (sw * k), (int) (14 * k));
         }
     }
-    const float cw = 264.0f / 3;
+    const float cw = 264.0f / 3.0f;
     for (int i = 0; i < 5; ++i)
-        place (compKnobs[(size_t) i], 664 + (i % 3) * cw, 490 + (i / 3) * 100, cw, 98, 15);
-    place (wetDry, 664 + 2 * cw, 590, cw, 98, 15);
+        place (compKnobs[(size_t) i], 664.0f + (float) (i % 3) * cw,
+               490.0f + (float) (i / 3) * 100.0f, cw, 98.0f, 15.0f);
+    place (wetDry, 664.0f + 2.0f * cw, 590.0f, cw, 98.0f, 15.0f);
 }

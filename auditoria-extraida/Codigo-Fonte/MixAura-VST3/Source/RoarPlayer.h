@@ -99,7 +99,7 @@ public:
         starts.fetch_add (1, std::memory_order_relaxed);
     }
 
-    void process (float** channels, int numChannels, int numSamples, bool enabled, float gain) noexcept
+    void process (float* const* channels, int numChannels, int numSamples, bool enabled, float gain) noexcept
     {
         if (! enabled || channels == nullptr || numChannels <= 0)
         {

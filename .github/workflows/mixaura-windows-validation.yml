@@ -4,9 +4,14 @@ on:
   push:
     branches:
       - improve-vocal-dsp-deesser
+      - fix-mixaura-complete-no-build
     paths:
       - 'auditoria-extraida/Codigo-Fonte/MixAura-VST3/**'
       - '.github/workflows/mixaura-windows-validation.yml'
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    branches:
+      - improve-vocal-dsp-deesser
   workflow_dispatch:
 
 permissions:
@@ -20,6 +25,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Install Ed25519 verification dependency
+        shell: pwsh
+        run: vcpkg install libsodium:x64-windows-static
+
       - name: Configure x64 Release (JUCE 7.0.12 fetched by CMake)
         run: >-
           cmake -S auditoria-extraida/Codigo-Fonte/MixAura-VST3
@@ -28,6 +37,8 @@ jobs:
           -A x64
           -DMIXAURA_BUILD_TESTS=ON
           -DMIXAURA_VST3_MANIFEST=OFF
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=x64-windows-static
 
       - name: Build VST3 and DSP test executable
         run: cmake --build build --config Release --target MixAura_VST3 MixAuraTests --parallel
