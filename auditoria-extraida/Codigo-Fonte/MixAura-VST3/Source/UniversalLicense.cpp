@@ -225,6 +225,13 @@ UniversalLicensePanel::UniversalLicensePanel()
     key.setText (juce::String(), false);
     gmail.setText (UniversalLicense::get().getGmail(), false);
     code.setInputRestrictions (6, "0123456789");
+    title.setComponentID ("licenseTitle");
+    key.setComponentID ("licenseKeyField");
+    gmail.setComponentID ("licenseGmailField");
+    code.setComponentID ("licenseCodeField");
+    sendButton.setComponentID ("licenseSendCode");
+    confirmButton.setComponentID ("licenseConfirm");
+    status.setComponentID ("licenseStatus");
     addAndMakeVisible (sendButton); addAndMakeVisible (confirmButton); addAndMakeVisible (status);
     sendButton.onClick = [this] { UniversalLicense::get().beginActivation (key.getText(), gmail.getText()); };
     confirmButton.onClick = [this] { UniversalLicense::get().confirmCode (code.getText()); };
