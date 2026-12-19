@@ -141,7 +141,7 @@ void MixAuraProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     for (auto* b : { &hpf[0], &hpf[1], &mud, &warmth, &clarity, &presence, &air, &lp1, &lp2, &hp1, &hp2, &haasHp, &dHp, &dLp, &revLp })
         b->reset();
     for (int i = 0; i < 6; ++i) { eq[i].reset(); magicEq[i].reset(); }
-    deess.reset(); comp.reset(); magicComp.reset(); limiter.reset();
+    deess.prepare (fs); comp.reset(); magicComp.reset(); limiter.reset();
     cleanResonance.reset(); noiseGate.prepare (fs);
 
     for (auto* s : { &sOut, &sDry, &sDelay, &sRev, &sSatWet, &sWidth, &sHaas })
@@ -254,9 +254,7 @@ void MixAuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     updateFilters (fs);
     updateLatency (quality);
 
-    const float dT = -10 - deessAmt * 30 - m * 4;
-    deess.threshold = dT; deess.ratio = 1 + deessAmt * 11 + m * 2; deess.knee = 3; deess.makeupDb = 0;
-    deess.setTimes (fs, 1, 60);
+    deess.setAmount (deessAmt);
     comp.threshold = safe (get ("comp"), -50, 0, -18);
     comp.ratio = safe (get ("ratio"), 1, 20, 4);
     comp.knee = safe (get ("knee"), 0, 30, 6);
@@ -297,7 +295,7 @@ void MixAuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
             if (! std::isfinite (x[c])) x[c] = 0;
         }
 
-        float hi[2], lo[2];
+        float hi[2], lo[2], detectorInput[2];
         const float gateGain = noiseGate.process (x[0], x[1], (safe (get ("clean"), 20, 200, 80) - 20.0f) / 180.0f, fs);
         for (int c = 0; c < 2; ++c)
         {
@@ -306,11 +304,12 @@ void MixAuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
             for (int b = 0; b < 6; ++b) v = eq[b].process (v, c);
             v = air.process (presence.process (clarity.process (warmth.process (v, c), c), c), c);
             for (int b = 0; b < 6; ++b) v = magicEq[b].process (v, c);
+            detectorInput[c] = v;
             lo[c] = lp2.process (lp1.process (v, c), c);
             hi[c] = hp2.process (hp1.process (v, c), c);
         }
         // De-esser: compress only the band above 5.5 kHz (dynamic EQ)
-        const float dg = deess.process (std::max (std::abs (hi[0]), std::abs (hi[1])));
+        const float dg = deess.process (detectorInput[0], detectorInput[1], deessAmt);
         float s[2] = { lo[0] + hi[0] * dg, lo[1] + hi[1] * dg };
 
         const float cg = comp.process (std::max (std::abs (s[0]), std::abs (s[1])));
