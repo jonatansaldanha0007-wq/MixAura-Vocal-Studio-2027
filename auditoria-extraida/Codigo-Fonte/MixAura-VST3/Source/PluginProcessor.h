@@ -61,7 +61,8 @@ private:
     mixaura::NoiseGate noiseGate;
     // De-esser (Linkwitz-Riley 4th order crossover at 5.5 kHz)
     mixaura::Biquad lp1, lp2, hp1, hp2;
-    mixaura::Compressor deess, comp, magicComp;
+    mixaura::DeEsser deess;
+    mixaura::Compressor comp, magicComp;
     // Width / Haas
     mixaura::Biquad haasHp;
     mixaura::DelayLine haas;
