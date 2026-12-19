@@ -15,7 +15,7 @@ inline float safe (float v, float lo, float hi, float fallback) noexcept
     return std::isfinite (v) ? std::clamp (v, lo, hi) : fallback;
 }
 
-enum class FilterType { Peak, LowShelf, HighShelf, HighPass, LowPass };
+enum class FilterType { Peak, LowShelf, HighShelf, HighPass, LowPass, BandPass };
 
 /** Stereo RBJ biquad (transposed direct form II, double precision state). */
 struct Biquad
@@ -71,6 +71,11 @@ struct Biquad
                 nb0 = (1 - cw) / 2; nb1 = 1 - cw; nb2 = (1 - cw) / 2;
                 na0 = 1 + alpha; na1 = -2 * cw; na2 = 1 - alpha;
                 break;
+            case FilterType::BandPass:
+                // Constant-0-dB peak band-pass, suitable for narrow-band resonance analysis.
+                nb0 = alpha; nb1 = 0; nb2 = -alpha;
+                na0 = 1 + alpha; na1 = -2 * cw; na2 = 1 - alpha;
+                break;
         }
         b0 = nb0 / na0; b1 = nb1 / na0; b2 = nb2 / na0; a1 = na1 / na0; a2 = na2 / na0;
     }
@@ -117,25 +122,65 @@ struct NoiseGate
     }
 };
 
-/** Broad, conservative resonance taming used by the CLEAN control. */
+/** Adaptive multi-band resonance suppressor for CLEAN.
+    Each band listens for persistent narrow-band energy and dynamically subtracts only
+    a controlled portion of that band from the signal. The detector is stereo-linked;
+    gain reduction is smoothed independently per band to avoid zippering and pumping. */
 struct CleanResonance
 {
-    Biquad bands[3];
-    void reset() noexcept { for (auto& b : bands) b.reset(); }
-    void design (double fs, float amount) noexcept
+    static constexpr int numBands = 6;
+    Biquad bands[numBands];
+    float env[numBands] {};
+    float gain[numBands] {};
+    float attackCoef = 0.0f, releaseCoef = 0.0f;
+    float amount = 0.0f;
+    static constexpr double frequencies[numBands] = { 420.0, 900.0, 1800.0, 3200.0, 4800.0, 6800.0 };
+    static constexpr double qs[numBands] = { 3.0, 3.2, 3.5, 3.8, 3.5, 3.0 };
+
+    void reset() noexcept
     {
-        const float a = std::clamp (amount, 0.0f, 1.0f);
-        bands[0].design (FilterType::Peak, fs, 360.0, 1.35, -1.8f * a);
-        bands[1].design (FilterType::Peak, fs, 1050.0, 1.45, -1.4f * a);
-        bands[2].design (FilterType::Peak, fs, 3450.0, 1.55, -1.6f * a);
+        for (auto& b : bands) b.reset();
+        for (int i = 0; i < numBands; ++i) { env[i] = 0.0f; gain[i] = 1.0f; }
     }
-    inline float process (float x, int ch) noexcept
+
+    void design (double fs, float cleanAmount) noexcept
     {
-        for (auto& b : bands) x = b.process (x, ch);
-        return x;
+        amount = std::clamp (cleanAmount, 0.0f, 1.0f);
+        attackCoef = (float) std::exp (-1.0 / (0.008 * fs));
+        releaseCoef = (float) std::exp (-1.0 / (0.120 * fs));
+        for (int i = 0; i < numBands; ++i)
+            bands[i].design (FilterType::BandPass, fs, std::min (frequencies[i], fs * 0.40), qs[i], 0.0);
+    }
+
+    inline void processStereo (float& left, float& right) noexcept
+    {
+        if (amount <= 0.0001f) return;
+        const float inL = left, inR = right;
+        float outL = inL, outR = inR;
+        for (int i = 0; i < numBands; ++i)
+        {
+            const float bl = bands[i].process (inL, 0);
+            const float br = bands[i].process (inR, 1);
+            const float detector = std::max (std::abs (bl), std::abs (br));
+            const float ec = detector > env[i] ? attackCoef : releaseCoef;
+            env[i] = ec * env[i] + (1.0f - ec) * detector;
+
+            // Only sustained, clearly dominant narrow-band energy triggers reduction.
+            const float overDb = linToDb (env[i]) - (-34.0f);
+            const float maxReductionDb = 6.0f * amount;
+            const float reductionDb = overDb > 0.0f
+                ? std::min (maxReductionDb, overDb * 0.55f) : 0.0f;
+            const float target = dbToLin (-reductionDb);
+            const float gc = target < gain[i] ? attackCoef : releaseCoef;
+            gain[i] = gc * gain[i] + (1.0f - gc) * target;
+            const float reduction = 1.0f - gain[i];
+            outL -= bl * reduction;
+            outR -= br * reduction;
+        }
+        left = outL;
+        right = outR;
     }
 };
-
 /** Vocal de-esser with a dedicated sibilance detector and split-band attenuation.
     The detector listens to a broad 4.5–12 kHz region while only the upper crossover band
     is attenuated. This avoids reacting to ordinary vocal fundamentals and low-mid energy. */
