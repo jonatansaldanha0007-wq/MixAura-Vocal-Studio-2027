@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - improve-vocal-dsp-deesser
+      - fix-mixaura-complete-no-build
     paths:
       - 'auditoria-extraida/Codigo-Fonte/MixAura-VST3/**'
       - '.github/workflows/mixaura-windows-validation.yml'
