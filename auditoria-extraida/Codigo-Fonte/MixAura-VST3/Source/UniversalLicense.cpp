@@ -232,5 +232,4 @@ void UniversalLicensePanel::timerCallback()
 {
     status.setText (UniversalLicense::get().getStatus(), juce::dontSendNotification);
     sendButton.setEnabled (! UniversalLicense::get().isAuthorized());
-    confirmButton.setEnabled (! UniversalLicense::get().isAuthorized());
 }
