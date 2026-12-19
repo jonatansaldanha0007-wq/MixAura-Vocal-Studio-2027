@@ -1,0 +1,16 @@
+Rugidos incorporados no MixAura Vocal Premium
+=============================================
+Origem: gravacao REAL de um leao macho em cativeiro (zoologico, Tamil Nadu, India), 04/09/2010.
+Arquivo original: "Lion raring-sound1TamilNadu178.ogg"
+Pagina com a licenca: https://commons.wikimedia.org/wiki/File:Lion_raring-sound1TamilNadu178.ogg
+Autor: usuario da Wikimedia "த*உழவன்" (Own work)
+Licenca: DOMINIO PUBLICO (o autor liberou todos os direitos; uso comercial permitido, sem obrigacao de atribuicao).
+Nenhum som foi gerado por IA ou sintetizado.
+
+Processamento aplicado (somente edicao): recorte de dois rugidos (roar_a.wav 0,10-2,45 s; roar_b.wav 4,60-6,75 s),
+fade-in de 30 ms, fade-out de 350 ms e normalizacao de pico para -1 dBFS. 44,1 kHz / 16 bits / estereo.
+O arquivo original esta incluido nesta pasta como comprovante.
+
+Limitacao de qualidade: o original e uma gravacao amadora comprimida (Ogg Vorbis ~68 kbit/s) com pouca energia
+acima de 3 kHz. Para qualidade de biblioteca profissional, substitua por gravacoes licenciadas proprias em
+Documentos\MixAura\Roars (roar.wav ou preset_NN.wav) - elas tem prioridade sobre os rugidos incorporados.

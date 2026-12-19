@@ -1,0 +1,253 @@
+#pragma once
+// MixAura DSP building blocks. Everything is allocated in prepare(); the per-sample functions never allocate.
+#include <cmath>
+#include <vector>
+#include <algorithm>
+
+namespace mixaura
+{
+constexpr double kPi = 3.14159265358979323846;
+
+inline float dbToLin (float db) noexcept { return std::pow (10.0f, db / 20.0f); }
+inline float linToDb (float v) noexcept { return 20.0f * std::log10 (std::max (v, 1.0e-9f)); }
+inline float safe (float v, float lo, float hi, float fallback) noexcept
+{
+    return std::isfinite (v) ? std::clamp (v, lo, hi) : fallback;
+}
+
+enum class FilterType { Peak, LowShelf, HighShelf, HighPass, LowPass };
+
+/** Stereo RBJ biquad (transposed direct form II, double precision state). */
+struct Biquad
+{
+    double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+    double z1[2] {}, z2[2] {};
+
+    void reset() noexcept { z1[0] = z1[1] = z2[0] = z2[1] = 0; }
+
+    void design (FilterType type, double fs, double freq, double q, double gainDb) noexcept
+    {
+        freq = std::clamp (freq, 10.0, fs * 0.45);
+        q = std::max (q, 0.05);
+        const double A = std::pow (10.0, gainDb / 40.0);
+        const double w0 = 2.0 * kPi * freq / fs;
+        const double cw = std::cos (w0), sw = std::sin (w0);
+        const double alpha = sw / (2.0 * q);
+        double nb0 = 1, nb1 = 0, nb2 = 0, na0 = 1, na1 = 0, na2 = 0;
+
+        switch (type)
+        {
+            case FilterType::Peak:
+                nb0 = 1 + alpha * A; nb1 = -2 * cw; nb2 = 1 - alpha * A;
+                na0 = 1 + alpha / A; na1 = -2 * cw; na2 = 1 - alpha / A;
+                break;
+            case FilterType::LowShelf:
+            {
+                const double s = 2 * std::sqrt (A) * alpha;
+                nb0 = A * ((A + 1) - (A - 1) * cw + s);
+                nb1 = 2 * A * ((A - 1) - (A + 1) * cw);
+                nb2 = A * ((A + 1) - (A - 1) * cw - s);
+                na0 = (A + 1) + (A - 1) * cw + s;
+                na1 = -2 * ((A - 1) + (A + 1) * cw);
+                na2 = (A + 1) + (A - 1) * cw - s;
+                break;
+            }
+            case FilterType::HighShelf:
+            {
+                const double s = 2 * std::sqrt (A) * alpha;
+                nb0 = A * ((A + 1) + (A - 1) * cw + s);
+                nb1 = -2 * A * ((A - 1) + (A + 1) * cw);
+                nb2 = A * ((A + 1) + (A - 1) * cw - s);
+                na0 = (A + 1) - (A - 1) * cw + s;
+                na1 = 2 * ((A - 1) - (A + 1) * cw);
+                na2 = (A + 1) - (A - 1) * cw - s;
+                break;
+            }
+            case FilterType::HighPass:
+                nb0 = (1 + cw) / 2; nb1 = -(1 + cw); nb2 = (1 + cw) / 2;
+                na0 = 1 + alpha; na1 = -2 * cw; na2 = 1 - alpha;
+                break;
+            case FilterType::LowPass:
+                nb0 = (1 - cw) / 2; nb1 = 1 - cw; nb2 = (1 - cw) / 2;
+                na0 = 1 + alpha; na1 = -2 * cw; na2 = 1 - alpha;
+                break;
+        }
+        b0 = nb0 / na0; b1 = nb1 / na0; b2 = nb2 / na0; a1 = na1 / na0; a2 = na2 / na0;
+    }
+
+    inline float process (float x, int ch) noexcept
+    {
+        const double y = b0 * x + z1[ch];
+        z1[ch] = b1 * x - a1 * y + z2[ch];
+        z2[ch] = b2 * x - a2 * y;
+        return (float) y;
+    }
+};
+
+
+/** Stereo-linked vocal noise gate with hysteresis, hold, and smoothed gain. */
+struct NoiseGate
+{
+    float env = 0.0f, gain = 1.0f;
+    int holdSamples = 0;
+    float attackCoef = 0.0f, releaseCoef = 0.0f;
+    void prepare (double fs) noexcept
+    {
+        attackCoef = (float) std::exp (-1.0 / (0.004 * fs));
+        releaseCoef = (float) std::exp (-1.0 / (0.140 * fs));
+        reset();
+    }
+    void reset() noexcept { env = 0.0f; gain = 1.0f; holdSamples = 0; }
+    inline float process (float l, float r, float cleanAmount, double fs) noexcept
+    {
+        const float detector = std::max (std::abs (l), std::abs (r));
+        const float c = detector > env ? attackCoef : releaseCoef;
+        env = c * env + (1.0f - c) * detector;
+        const float amount = std::clamp (cleanAmount, 0.0f, 1.0f);
+        const float threshold = dbToLin (-68.0f + 15.0f * amount);
+        const float closeThreshold = threshold * 0.72f;
+        const int hold = (int) (0.045 * fs);
+        if (env >= threshold) holdSamples = hold;
+        else if (holdSamples > 0) --holdSamples;
+        const bool open = env >= closeThreshold || holdSamples > 0;
+        const float target = open ? 1.0f : dbToLin (-24.0f * amount);
+        const float coef = target > gain ? attackCoef : releaseCoef;
+        gain = coef * gain + (1.0f - coef) * target;
+        return gain;
+    }
+};
+
+/** Broad, conservative resonance taming used by the CLEAN control. */
+struct CleanResonance
+{
+    Biquad bands[3];
+    void reset() noexcept { for (auto& b : bands) b.reset(); }
+    void design (double fs, float amount) noexcept
+    {
+        const float a = std::clamp (amount, 0.0f, 1.0f);
+        bands[0].design (FilterType::Peak, fs, 360.0, 1.35, -1.8f * a);
+        bands[1].design (FilterType::Peak, fs, 1050.0, 1.45, -1.4f * a);
+        bands[2].design (FilterType::Peak, fs, 3450.0, 1.55, -1.6f * a);
+    }
+    inline float process (float x, int ch) noexcept
+    {
+        for (auto& b : bands) x = b.process (x, ch);
+        return x;
+    }
+};
+
+/** Feed-forward, stereo-linked peak compressor with soft knee. */
+struct Compressor
+{
+    float threshold = -18, ratio = 4, knee = 6, makeupDb = 0;
+    float attCoef = 0, relCoef = 0, env = 0, lastGrDb = 0;
+
+    void setTimes (double fs, float attackMs, float releaseMs) noexcept
+    {
+        attCoef = (float) std::exp (-1.0 / (std::max (0.05f, attackMs) * 0.001 * fs));
+        relCoef = (float) std::exp (-1.0 / (std::max (1.0f, releaseMs) * 0.001 * fs));
+    }
+
+    void reset() noexcept { env = 0; lastGrDb = 0; }
+
+    inline float gainDb (float inDb) const noexcept
+    {
+        const float over = inDb - threshold;
+        float outDb;
+        if (knee > 0 && 2 * std::abs (over) <= knee)
+            outDb = inDb + (1 / ratio - 1) * (over + knee / 2) * (over + knee / 2) / (2 * knee);
+        else if (over > 0)
+            outDb = threshold + over / ratio;
+        else
+            outDb = inDb;
+        return outDb - inDb;
+    }
+
+    /** Returns the linear gain to apply for this stereo sample pair. */
+    inline float process (float detector) noexcept
+    {
+        const float level = std::abs (detector);
+        const float c = level > env ? attCoef : relCoef;
+        env = c * env + (1 - c) * level;
+        lastGrDb = gainDb (linToDb (env));
+        return dbToLin (lastGrDb + makeupDb);
+    }
+};
+
+/** Fractional delay line with linear interpolation. */
+struct DelayLine
+{
+    std::vector<float> buf;
+    int write = 0;
+
+    void prepare (int maxSamples) { buf.assign ((size_t) std::max (4, maxSamples + 2), 0.0f); write = 0; }
+    void reset() noexcept { std::fill (buf.begin(), buf.end(), 0.0f); write = 0; }
+
+    inline void push (float x) noexcept
+    {
+        buf[(size_t) write] = x;
+        if (++write >= (int) buf.size()) write = 0;
+    }
+
+    inline float read (float delaySamples) const noexcept
+    {
+        const int size = (int) buf.size();
+        delaySamples = std::clamp (delaySamples, 1.0f, (float) (size - 2));
+        float pos = (float) write - delaySamples;
+        while (pos < 0) pos += (float) size;
+        const int i0 = (int) pos;
+        const int i1 = (i0 + 1) % size;
+        const float frac = pos - (float) i0;
+        return buf[(size_t) i0] + frac * (buf[(size_t) i1] - buf[(size_t) i0]);
+    }
+};
+
+/** Brickwall look-ahead peak limiter (stereo-linked). */
+struct LookaheadLimiter
+{
+    std::vector<float> delayL, delayR, req;
+    int pos = 0, length = 1;
+    float gain = 1, relCoef = 0.999f, ceiling = 0.06f, lastGrDb = 0;
+
+    void prepare (double fs)
+    {
+        length = std::max (1, (int) std::round (fs * 0.0015));
+        delayL.assign ((size_t) length, 0.0f);
+        delayR.assign ((size_t) length, 0.0f);
+        req.assign ((size_t) length, 1.0f);
+        relCoef = (float) std::exp (-1.0 / (0.08 * fs));
+        pos = 0; gain = 1;
+    }
+
+    void reset() noexcept
+    {
+        std::fill (delayL.begin(), delayL.end(), 0.0f);
+        std::fill (delayR.begin(), delayR.end(), 0.0f);
+        std::fill (req.begin(), req.end(), 1.0f);
+        gain = 1; pos = 0;
+    }
+
+    inline void process (float& l, float& r) noexcept
+    {
+        const float peak = std::max (std::abs (l), std::abs (r));
+        req[(size_t) pos] = peak > ceiling ? ceiling / peak : 1.0f;
+        float target = 1.0f;
+        for (int i = 0; i < length; ++i) target = std::min (target, req[(size_t) i]);
+        gain = target < gain ? target : target + relCoef * (gain - target);
+        const float dl = delayL[(size_t) pos], dr = delayR[(size_t) pos];
+        delayL[(size_t) pos] = l; delayR[(size_t) pos] = r;
+        if (++pos >= length) pos = 0;
+        l = dl * gain; r = dr * gain;
+        lastGrDb = linToDb (gain);
+    }
+};
+
+/** Soft clipper that never exceeds +-ceiling (used inside the oversampled true-peak stage). */
+inline float softClip (float x, float ceiling) noexcept
+{
+    const float t = ceiling * 0.85f, a = std::abs (x);
+    if (a <= t) return x;
+    const float y = t + (ceiling - t) * std::tanh ((a - t) / (ceiling - t));
+    return std::copysign (std::min (y, ceiling), x);
+}
+} // namespace mixaura
