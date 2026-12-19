@@ -73,9 +73,14 @@ int main()
     {
         MixAuraProcessor p;
         check (p.getNumPrograms() == 50, "50 factory presets (" + juce::String (p.getNumPrograms()) + ")");
-        bool noBH = true, hasPH = false;
-        for (int i = 0; i < p.getNumPrograms(); ++i) { noBH = noBH && ! p.getProgramName (i).contains ("BH"); hasPH = hasPH || p.getProgramName (i) == "PH"; }
-        check (noBH && hasPH, "BH preset removed from the list; PH present");
+        bool noAdlibs = true, hasLeadVocalReplacement = false;
+        for (int i = 0; i < p.getNumPrograms(); ++i)
+        {
+            const auto name = p.getProgramName (i);
+            noAdlibs = noAdlibs && ! name.containsIgnoreCase ("ad-lib") && ! name.containsIgnoreCase ("adlib");
+            hasLeadVocalReplacement = hasLeadVocalReplacement || name == "Trap Vocal Principal";
+        }
+        check (noAdlibs && hasLeadVocalReplacement, "no ad-lib presets; lead-vocal replacement present");
         bool categoriesGrouped = true;
         const char* categoryOrder[] = { "TRAP", "FUNK", "DRILL", "RAP", "REFERÊNCIA" };
         int lastCategory = -1;
