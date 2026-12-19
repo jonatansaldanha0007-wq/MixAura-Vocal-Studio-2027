@@ -21,9 +21,48 @@ enum class FilterType { Peak, LowShelf, HighShelf, HighPass, LowPass, BandPass }
 struct Biquad
 {
     double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+    double targetB0 = 1, targetB1 = 0, targetB2 = 0, targetA1 = 0, targetA2 = 0;
+    double stepB0 = 0, stepB1 = 0, stepB2 = 0, stepA1 = 0, stepA2 = 0;
+    int coefficientRampRemaining = 0;
+    bool coefficientsInitialized = false;
     double z1[2] {}, z2[2] {};
 
     void reset() noexcept { z1[0] = z1[1] = z2[0] = z2[1] = 0; }
+
+    void setTargetCoefficients (double nb0, double nb1, double nb2, double na1, double na2) noexcept
+    {
+        if (! coefficientsInitialized)
+        {
+            b0 = targetB0 = nb0; b1 = targetB1 = nb1; b2 = targetB2 = nb2;
+            a1 = targetA1 = na1; a2 = targetA2 = na2;
+            coefficientsInitialized = true;
+            coefficientRampRemaining = 0;
+            return;
+        }
+
+        // Do not restart a ramp when the host repeats unchanged automation values each block.
+        if (nb0 == targetB0 && nb1 == targetB1 && nb2 == targetB2 && na1 == targetA1 && na2 == targetA2)
+            return;
+
+        targetB0 = nb0; targetB1 = nb1; targetB2 = nb2; targetA1 = na1; targetA2 = na2;
+        constexpr int rampSamples = 64;
+        coefficientRampRemaining = rampSamples;
+        stepB0 = (targetB0 - b0) / rampSamples;
+        stepB1 = (targetB1 - b1) / rampSamples;
+        stepB2 = (targetB2 - b2) / rampSamples;
+        stepA1 = (targetA1 - a1) / rampSamples;
+        stepA2 = (targetA2 - a2) / rampSamples;
+    }
+
+    inline void smoothCoefficients() noexcept
+    {
+        if (coefficientRampRemaining <= 0) return;
+        b0 += stepB0; b1 += stepB1; b2 += stepB2; a1 += stepA1; a2 += stepA2;
+        if (--coefficientRampRemaining == 0)
+        {
+            b0 = targetB0; b1 = targetB1; b2 = targetB2; a1 = targetA1; a2 = targetA2;
+        }
+    }
 
     void design (FilterType type, double fs, double freq, double q, double gainDb) noexcept
     {
@@ -77,11 +116,12 @@ struct Biquad
                 na0 = 1 + alpha; na1 = -2 * cw; na2 = 1 - alpha;
                 break;
         }
-        b0 = nb0 / na0; b1 = nb1 / na0; b2 = nb2 / na0; a1 = na1 / na0; a2 = na2 / na0;
+        setTargetCoefficients (nb0 / na0, nb1 / na0, nb2 / na0, na1 / na0, na2 / na0);
     }
 
     inline float process (float x, int ch) noexcept
     {
+        smoothCoefficients();
         const double y = b0 * x + z1[ch];
         z1[ch] = b1 * x - a1 * y + z2[ch];
         z2[ch] = b2 * x - a2 * y;
