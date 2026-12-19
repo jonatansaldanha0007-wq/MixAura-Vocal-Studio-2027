@@ -115,6 +115,35 @@ int main()
         check (p.outTruePeak.load() + 1.0e-6f >= p.outPeak.load(), "True Peak estimate is not below sample peak");
     }
 
+    // Filter automation must not create abrupt coefficient jumps or unstable output.
+    {
+        mixaura::Biquad filter;
+        filter.design (mixaura::FilterType::LowPass, 48000.0, 500.0, 0.7071, 0.0);
+        float previous = 0.0f, maxStep = 0.0f;
+        bool finite = true;
+        int sample = 0;
+        for (; sample < 4096; ++sample)
+        {
+            const float x = 0.2f * std::sin (2.0 * mixaura::kPi * 1000.0 * sample / 48000.0);
+            const float y = filter.process (x, 0);
+            finite = finite && std::isfinite (y);
+            maxStep = std::max (maxStep, std::abs (y - previous));
+            previous = y;
+        }
+        filter.design (mixaura::FilterType::LowPass, 48000.0, 8000.0, 0.7071, 0.0);
+        for (; sample < 8192; ++sample)
+        {
+            const float x = 0.2f * std::sin (2.0 * mixaura::kPi * 1000.0 * sample / 48000.0);
+            const float y = filter.process (x, 0);
+            finite = finite && std::isfinite (y);
+            maxStep = std::max (maxStep, std::abs (y - previous));
+            previous = y;
+        }
+        check (finite && maxStep < 0.12f,
+               "automated filter coefficients ramp without clicks or instability (max sample step "
+               + juce::String (maxStep, 4) + ")");
+    }
+
     // Clean noise-gate sanity: silence closes smoothly, a vocal-level signal opens.
     {
         mixaura::NoiseGate gate;
