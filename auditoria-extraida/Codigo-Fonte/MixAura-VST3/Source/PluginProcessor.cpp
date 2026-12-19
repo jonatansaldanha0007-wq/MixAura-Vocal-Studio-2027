@@ -297,10 +297,16 @@ void MixAuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 
         float hi[2], lo[2], detectorInput[2];
         const float gateGain = noiseGate.process (x[0], x[1], (safe (get ("clean"), 20, 200, 80) - 20.0f) / 180.0f, fs);
+        float cleaned[2];
         for (int c = 0; c < 2; ++c)
         {
-            float v = hpf[1].process (hpf[0].process (x[c] * gateGain, c), c);
-            v = cleanResonance.process (mud.process (v, c), c);
+            const float hp = hpf[1].process (hpf[0].process (x[c] * gateGain, c), c);
+            cleaned[c] = mud.process (hp, c);
+        }
+        cleanResonance.processStereo (cleaned[0], cleaned[1]);
+        for (int c = 0; c < 2; ++c)
+        {
+            float v = cleaned[c];
             for (int b = 0; b < 6; ++b) v = eq[b].process (v, c);
             v = air.process (presence.process (clarity.process (warmth.process (v, c), c), c), c);
             for (int b = 0; b < 6; ++b) v = magicEq[b].process (v, c);
