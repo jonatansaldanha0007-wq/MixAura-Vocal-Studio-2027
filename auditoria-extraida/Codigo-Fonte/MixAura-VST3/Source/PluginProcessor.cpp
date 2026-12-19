@@ -196,10 +196,10 @@ void MixAuraProcessor::updateFilters (double rate)
     presence.design (FilterType::Peak, rate, 5000, 0.9, safe (get ("presence"), -6, 6, 0));
     air.design (FilterType::HighShelf, rate, 11000, 0.7071, safe (get ("air"), -6, 8, 0));
 
-    lp1.design (FilterType::LowPass, rate, 5500, 0.7071, 0);
-    lp2.design (FilterType::LowPass, rate, 5500, 0.7071, 0);
-    hp1.design (FilterType::HighPass, rate, 5500, 0.7071, 0);
-    hp2.design (FilterType::HighPass, rate, 5500, 0.7071, 0);
+    lp1.design (FilterType::LowPass, rate, 4500, 0.7071, 0);
+    lp2.design (FilterType::LowPass, rate, 4500, 0.7071, 0);
+    hp1.design (FilterType::HighPass, rate, 4500, 0.7071, 0);
+    hp2.design (FilterType::HighPass, rate, 4500, 0.7071, 0);
     haasHp.design (FilterType::HighPass, rate, 300, 0.7071, 0);
     dHp.design (FilterType::HighPass, rate, 250, 0.7071, 0);
     const float bright = safe (get ("bright"), 1000, 16000, 7000);
@@ -321,7 +321,7 @@ void MixAuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
             lo[c] = lp2.process (lp1.process (v, c), c);
             hi[c] = hp2.process (hp1.process (v, c), c);
         }
-        // De-esser: compress only the band above 5.5 kHz (dynamic EQ)
+        // De-esser: split-band attenuation begins at 4.5 kHz to cover lower vocal sibilance.
         const float dg = deess.process (detectorInput[0], detectorInput[1], deessAmt);
         float s[2] = { lo[0] + hi[0] * dg, lo[1] + hi[1] * dg };
 
