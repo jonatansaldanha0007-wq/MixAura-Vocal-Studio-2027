@@ -60,7 +60,7 @@ private:
     mixaura::Biquad hpf[2], mud, eq[6], warmth, clarity, presence, air, magicEq[6];
     mixaura::CleanResonance cleanResonance;
     mixaura::NoiseGate noiseGate;
-    // De-esser (Linkwitz-Riley 4th order crossover at 5.5 kHz)
+    // De-esser (Linkwitz-Riley 4th order crossover at 4.5 kHz)
     mixaura::Biquad lp1, lp2, hp1, hp2;
     mixaura::DeEsser deess;
     mixaura::Compressor comp, magicComp;
